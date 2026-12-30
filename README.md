@@ -1,40 +1,71 @@
 # Kəpəz Bilet
 
-Kəpəz FK bilet seçimi üçün Next.js və Capacitor layihəsi.
+Kəpəz FK üçün veb sayt və Android tətbiqi: oyunlar, xəbərlər, bilet sifarişi, QR bilet, qapıda yoxlama və idarə paneli.
 
-## Lokal işə salmaq
+**Real satışa hələ hazır deyil.** Ödəniş sistemi qoşulmayıb, 40 sektordan 37-də oturacaq planı yoxdur və server internetdə yerləşdirilməyib. Satışdan əvvəl nə etmək lazım olduğu [docs/RELEASE.md](docs/RELEASE.md) faylındadır.
+
+## Demo rejimi
+
+Server lazım deyil. Bütün məlumatlar nümunədir və yalnız brauzerdə saxlanılır.
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Web build
+`http://localhost:3000` ünvanını açın. **Daxil ol** səhifəsində azarkeş, qapı nəzarətçisi, kassir, menecer və admin kimi parolsuz daxil ola bilərsiniz.
+
+## Serverlə birlikdə
+
+Node.js 22.18 və ya daha yeni, həmçinin PostgreSQL 16 lazımdır.
 
 ```bash
+cd server
 npm install
-GITHUB_PAGES=true npm run build
+cp .env.example .env        # DATABASE_URL və TICKET_SIGNING_KEY dəyərlərini yazın
+set -a; . ./.env; set +a
+DEMO_PASSWORD=ozunuz-secin npm run seed:demo
+npm run dev
 ```
 
-GitHub Pages üçün repository adı `kepez-app` olmalıdır. GitHub repository Settings → Pages bölməsində Source olaraq **GitHub Actions** seçin.
+Başqa terminalda tətbiqi bu serverə qoşun:
+
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:8787 npm run dev
+```
+
+## Testlər
+
+| Nə yoxlanılır                                        | Əmr                                           |
+| ---------------------------------------------------- | --------------------------------------------- |
+| Tarix, qiymət, QR kod, demo rejimi, Android ayarları | `npm test`                                    |
+| Server, real PostgreSQL ilə                          | `cd server && TEST_DATABASE_URL=... npm test` |
+| Brauzerdə alışdan girişə qədər bütün yol             | `npm run build && npm run test:e2e`           |
 
 ## Android APK
 
-Android Studio/Android SDK və Java 21 tələb olunur.
+Hər `push`-dan sonra GitHub Actions testləri işə salır və keçərsə, APK yaradır: **Actions → Build and test → Artifacts → KepezBilet-APK**.
+
+Kompüterdə yaratmaq üçün Android Studio və Java 21 lazımdır:
 
 ```bash
-npm install
 npm run build
 npx cap add android
+npm run android:prepare
 npx cap sync android
-cd android
-./gradlew assembleDebug
+cd android && ./gradlew assembleDebug
 ```
 
-APK: `android/app/build/outputs/apk/debug/app-debug.apk`
+Sayt və Google Play faylları özbaşına dərc olunmur. Hər ikisi Actions bölməsində əl ilə başladılır.
 
-GitHub Actions workflow-u push və ya `workflow_dispatch` zamanı Web versiyasını GitHub Pages-ə yerləşdirir və Android APK-ni Actions artifact kimi yaradır.
+## Qovluqlar
 
-## Vacib qeyd
-
-Hazırkı layihə stadion sektorlarının və yerlərin vizual seçimini göstərən prototipdir. Real bilet satışı, sifarişlərin serverdə saxlanması, ödəniş, bilet QR kodu və admin paneli hələ inteqrasiya edilməyib. Real satışa çıxarmazdan əvvəl backend və təhlükəsiz sifariş/ödəniş sistemi əlavə olunmalıdır.
+| Qovluq                   | Nə var                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------- |
+| `app/`                   | Səhifələrin ünvanları                                                                       |
+| `components/`            | Ekranlar və ümumi elementlər                                                                |
+| `lib/`                   | Məlumat qatı, demo rejimi, stadion planı, QR kod                                            |
+| `server/`                | Bilet serveri və verilənlər bazası                                                          |
+| `resources/`, `scripts/` | Android ikonları və ayarları                                                                |
+| `tests/`                 | Testlər                                                                                     |
+| `docs/`                  | [Audit](docs/AUDIT.md), [quruluş](docs/ARCHITECTURE.md), [satışa hazırlıq](docs/RELEASE.md) |
