@@ -7,3 +7,26 @@ E1,140,570,135,110,g E2,280,570,90,110,g V6,375,570,60,50,l V5,440,570,60,50,l V
   .split(/\s+/).map((s) => { const [id, x, y, w, h, t] = s.split(","); return { id, x: +x, y: +y, w: +w, h: +h, t: t as keyof typeof TIERS }; });
 // Positions read from the close-up image; "o" = seat. Row letters and seat numbers are not known yet.
 export const LAYOUTS: Record<string, string[]> = {"S3": ["oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo"], "S4": ["oooooooooo....ooooooooooo", "oooooooooo....ooooooooooo", "oooooooooo....ooooooooooo", "ooooooooooooooooooooooooo", "ooooooooooooooooooooooooo", "ooooooooooooooooooooooooo", "ooooooooooooooooooooooooo", "ooooooooooooooooooooooooo", "ooooooooooooooooooooooooo", "ooooooooooooooooooooooooo", "ooooooooooooooooooooooooo"], "S5": ["oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo", "oooooooooooooooooooooooooooooooo"]};
+
+/** Size of the drawing the sector positions above refer to. */
+export const MAP = { width: 1000, height: 700 };
+
+export type Tier = keyof typeof TIERS;
+export type Sector = (typeof SECTORS)[number];
+
+export type PlanSeat = { rowLabel: string; seatLabel: string; gridRow: number; gridCol: number };
+
+/** Turns a drawn plan into numbered seats. A gap keeps its place but does not use up a number. */
+export function planSeats(rows: string[]): PlanSeat[] {
+  const seats: PlanSeat[] = [];
+  let row = 0;
+  rows.forEach((line, gridRow) => {
+    if (!line.includes("o")) return;
+    row += 1;
+    let seat = 0;
+    [...line].forEach((mark, gridCol) => {
+      if (mark === "o") seats.push({ rowLabel: String(row), seatLabel: String(++seat), gridRow, gridCol });
+    });
+  });
+  return seats;
+}
