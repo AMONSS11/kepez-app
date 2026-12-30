@@ -133,7 +133,7 @@ export type BookingFilter = { matchId?: string; status?: BookingStatus; q?: stri
 export async function listBookings(q: Queryable, f: BookingFilter): Promise<AdminBooking[]> {
   const { rows } = await q.query<AdminBookingRow>(
     `SELECT * FROM (
-       SELECT b.id, b.reference, b.match_id, m.home_team, m.away_team, u.full_name, u.email, b.total_qepik, b.created_at,
+       SELECT b.id, b.reference, b.match_id, m.home_team, m.away_team, u.full_name, CASE WHEN u.deleted_at IS NULL THEN u.email ELSE '' END AS email, b.total_qepik, b.created_at,
          CASE WHEN b.status IN ('held', 'awaiting_payment') AND b.expires_at <= now() THEN 'expired' ELSE b.status END AS status,
          (SELECT count(*)::int FROM tickets t WHERE t.booking_id = b.id) AS seat_count,
          (SELECT string_agg(s.sector_id || ' ' || s.row_label || '/' || s.seat_label, ', ' ORDER BY s.sector_id, s.grid_row, s.grid_col)
@@ -273,7 +273,7 @@ export async function bookingsCsv(q: Queryable, matchId: string): Promise<string
 
 export async function listUsers(q: Queryable, search?: string): Promise<User[]> {
   const { rows } = await q.query<UserRow>(
-    "SELECT * FROM users WHERE $1::text IS NULL OR email ILIKE $1 OR full_name ILIKE $1 ORDER BY (role = 'fan'), created_at DESC LIMIT 100",
+    "SELECT * FROM users WHERE deleted_at IS NULL AND ($1::text IS NULL OR email ILIKE $1 OR full_name ILIKE $1) ORDER BY (role = 'fan'), created_at DESC LIMIT 100",
     [search ? likeText(search) : null],
   );
   return rows.map(toUser);
@@ -288,7 +288,9 @@ export async function updateUser(
   return db.tx(async (q) => {
     // Role changes run one at a time, so two admins cannot remove each other.
     await q.query("SELECT pg_advisory_xact_lock(727002)");
-    const { rows } = await q.query<UserRow>("SELECT * FROM users WHERE id = $1 FOR UPDATE", [id]);
+    const { rows } = await q.query<UserRow>("SELECT * FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [
+      id,
+    ]);
     const before = rows[0];
     if (!before) throw notFound();
     const role = change.role ?? before.role,

@@ -18,10 +18,9 @@ Then run `npm install` in the root and in `server/`, and commit both `package-lo
 
 ## 3. Missing features
 
-- **Account deletion.** Google Play requires it for apps where people can register.
 - **Password reset by email.** Needs an email service. Until then nobody can recover a forgotten password.
 - **Online payment**, if the cash desk is not enough. Needs a contract with a payment provider.
-- **A privacy policy** page. Google Play requires one.
+- **A privacy policy** page. Google Play requires one. It should say that former staff stay named in the club's journal after deleting their account.
 
 ## 4. Server
 
@@ -52,7 +51,7 @@ npm start
    ```
 
 3. Under **Secrets**, add `ANDROID_KEYSTORE_BASE64` (the text from the last command), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
-4. Run **Actions → Android release files**. It runs every test first and refuses to build a demo version. The result is an `.aab` file to upload to Google Play by hand.
+4. Run **Actions → Android release files**. It runs every test first and refuses to build a demo version. The result is an `.aab` file to upload to Google Play by hand. In its Data safety form, give `https://your-site/hesab/?sil=1` as the account deletion link.
 5. The website is published with **Actions → Publish website**.
 
 ## 6. Match-day rehearsal

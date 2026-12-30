@@ -99,6 +99,11 @@
   svg [role="button"]:focus-visible {
     outline: none;
   }
+  /* Places the app moves focus to by itself, so reading goes on from there. Not controls, so no outline. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
 }
 
 /* A torn edge between the seat and the code on a ticket. */

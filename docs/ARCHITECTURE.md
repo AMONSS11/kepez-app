@@ -20,6 +20,8 @@ The website and the Android app are the same files. `lib/api/types.ts` lists eve
 
 **A ticket opens the gate once.** Checking the ticket and marking it used is a single database update. A second rule allows one accepted scan per ticket.
 
+**These rules are tested by force, not by luck.** `server/test/races.test.ts` stops one request halfway through, so two requests collide on every run.
+
 **Prices come from the server.** The app sends seat numbers only. A request that contains a price is refused.
 
 **Money is stored in qəpik** and match times are always shown in Gəncə time.
@@ -31,6 +33,7 @@ The website and the Android app are the same files. `lib/api/types.ts` lists eve
 - A QR code holds a ticket number and a signature, and no name, email or seat. Whoever has `TICKET_SIGNING_KEY` can forge tickets, so it belongs only in the server's settings. To change it, move the old key to `TICKET_SIGNING_KEY_PREVIOUS` until the last match sold with it is over.
 - Each role's permissions are in `server/src/security/permissions.ts` and checked on the server. Hiding a button in the app is only a convenience.
 - The entry log and the admin log can be added to but not changed.
+- Deleting an account removes its name, email and password at once. Sales and entry records stay without a name, and bought tickets still open the gate. People who worked for the club stay named in its journal, and current staff cannot delete themselves, so nobody can cover their tracks.
 - Login tokens are kept in browser storage, because the Android app and the server have different addresses. That makes it important never to load scripts from other sites.
 
 | Role      | Can do                                                                                      |

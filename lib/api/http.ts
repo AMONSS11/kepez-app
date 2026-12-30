@@ -68,6 +68,9 @@ export function createHttpApi(
     changePassword: async (input) => {
       await send("POST", "/auth/password", input);
     },
+    deleteAccount: async (password) => {
+      await send("DELETE", "/me", { password });
+    },
 
     hold: (matchId, seatIds) => post("/bookings", { matchId, seatIds }),
     bookings: () => get("/bookings"),

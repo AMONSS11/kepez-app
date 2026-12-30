@@ -89,7 +89,7 @@ export function createApp({ db, config }: { db: Db; config: Config }) {
   app.use(
     cors({
       origin: (origin) => (config.corsOrigins.includes(origin) ? origin : null),
-      allowMethods: ["GET", "POST", "PUT", "PATCH"],
+      allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
       allowHeaders: ["Authorization", "Content-Type"],
       exposeHeaders: ["Retry-After"],
       maxAge: 600,
@@ -178,6 +178,10 @@ export function createApp({ db, config }: { db: Db; config: Config }) {
   app.patch("/v1/me", signedIn, async (c) =>
     c.json(await auth.updateProfile(db, me(c), (await read(c, body.profileBody)).fullName)),
   );
+  app.delete("/v1/me", signedIn, async (c) => {
+    await auth.deleteAccount(db, me(c), (await read(c, body.deleteAccountBody)).password);
+    return c.body(null, 204);
+  });
 
   // ---------- A fan's own bookings ----------
 

@@ -11,6 +11,7 @@ apiContract("demo mode, running inside the app", async () => {
   const now = () => clock;
   const open = (token: string | null) => createDemoApi({ storage, token: () => token, now });
   return {
+    password: "uzun-parol-1",
     async as(role: Role | "visitor") {
       if (role === "visitor") return open(null);
       if (role !== "fan") return open(demoToken(role));
@@ -96,4 +97,13 @@ test("damaged saved data is replaced instead of crashing the app", async () => {
   const storage = memoryStorage();
   storage.setItem("kepez.demo", "{broken");
   assert.ok((await phone(storage).matches()).length > 0);
+});
+
+test("deleting a ready-made demo account explains how to get it back", async () => {
+  const storage = memoryStorage();
+  await phone(storage).deleteAccount("istənilən");
+  await assert.rejects(
+    createDemoApi({ storage, token: () => null }).login({ email: "azarkes@demo.az", password: "demo" }),
+    (e: Error) => /Sıfırla/.test(e.message),
+  );
 });

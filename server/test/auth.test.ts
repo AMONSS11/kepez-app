@@ -1,6 +1,6 @@
 import { before, test } from "node:test";
 import assert from "node:assert/strict";
-import type { Session, User } from "../../lib/contract.ts";
+import type { AuditEntry, Session, User } from "../../lib/contract.ts";
 import { PASSWORD, startApi } from "./helpers.ts";
 
 let api: Awaited<ReturnType<typeof startApi>>;
@@ -137,6 +137,67 @@ test("the database never holds a usable password or session token", async () => 
   );
   assert.ok(!rows[0]!.dump.includes(PASSWORD));
   assert.ok(!rows[0]!.dump.includes(fan.token));
+});
+
+const erase = (token: string, password: string) => api.call("DELETE", "/v1/me", { token, body: { password } });
+
+/** The names of the tables where this text appears anywhere. */
+async function tablesWith(text: string) {
+  const { rows: tables } = await api.db.query<{ name: string }>(
+    "SELECT quote_ident(tablename) AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY 1",
+  );
+  const found: string[] = [];
+  for (const { name } of tables) {
+    const { rows } = await api.db.query(`SELECT 1 FROM ${name} t WHERE strpos(to_jsonb(t)::text, $1) > 0 LIMIT 1`, [
+      text,
+    ]);
+    if (rows[0]) found.push(name);
+  }
+  return found;
+}
+
+test("deleting an account needs the password and signs out every device", async () => {
+  const fan = await api.user();
+  const phone = await login(fan.email, PASSWORD, "192.0.2.70");
+  const wrong = await erase(fan.token, "nope-nope");
+  assert.equal(wrong.status, 422);
+  assert.ok(wrong.error.fields?.password);
+  assert.equal((await api.call("GET", "/v1/me", { token: fan.token })).status, 200, "a wrong password changes nothing");
+  assert.equal((await erase(fan.token, PASSWORD)).status, 204);
+  for (const token of [fan.token, phone.body.token])
+    assert.equal((await api.call("GET", "/v1/me", { token })).status, 401);
+  assert.equal((await login(fan.email, PASSWORD, "192.0.2.71")).error.code, "bad_credentials");
+});
+
+test("a deleted account leaves no name or email anywhere in the database", async () => {
+  const email = "silinecek@example.com",
+    fullName = "Zümrüd Qəribəsoyadlı";
+  const register = () =>
+    api.call<Session>("POST", "/v1/auth/register", { body: { email, password: PASSWORD, fullName }, ip: "192.0.2.72" });
+  const fan = (await register()).body;
+  await login(email, "nope-nope", "192.0.2.73");
+  await api.buy(fan.token, await api.match(), await api.seatIds("A", 1));
+  assert.ok((await tablesWith(fullName)).includes("users"), "the search itself works");
+  assert.equal((await erase(fan.token, PASSWORD)).status, 204);
+  assert.deepEqual([await tablesWith(email), await tablesWith(fullName)], [[], []]);
+  const again = await register();
+  assert.equal(again.status, 201, "the same email can start over");
+  assert.notEqual(again.body.user.id, fan.user.id);
+});
+
+test("people who worked for the club stay named in its journal after deleting their account", async () => {
+  const manager = await api.user("manager", "Keçmiş Menecer");
+  const match = await api.match();
+  const body = { seatIds: await api.seatIds("A", 1), blocked: true };
+  await api.call("PUT", `/v1/admin/matches/${match}/blocks`, { token: manager.token, body });
+  const refused = await erase(manager.token, PASSWORD);
+  assert.equal(refused.error.code, "conflict", "current staff cannot disappear from the journal");
+  await api.db.query("UPDATE users SET role = 'fan' WHERE id = $1", [manager.id]);
+  assert.equal((await erase(manager.token, PASSWORD)).status, 204);
+  assert.deepEqual(await tablesWith(manager.email), []);
+  const admin = await api.user("admin");
+  const journal = await api.call<AuditEntry[]>("GET", "/v1/admin/audit", { token: admin.token });
+  assert.ok(journal.body.some((e) => e.actor === "Keçmiş Menecer" && e.action === "block"));
 });
 
 test("broken and oversized requests get a clear refusal", async () => {

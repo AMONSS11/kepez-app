@@ -1,7 +1,7 @@
 import { createHttpApi } from "../../lib/api/http.ts";
 import { LAYOUTS, planSeats, SECTORS } from "../../lib/stadium.ts";
 import { apiContract } from "../../tests/api-contract.ts";
-import { startApi } from "./helpers.ts";
+import { PASSWORD, startApi } from "./helpers.ts";
 
 apiContract("live server, called through the app's own client", async () => {
   const api = await startApi();
@@ -22,6 +22,7 @@ apiContract("live server, called through the app's own client", async () => {
     }
   }
   return {
+    password: PASSWORD,
     async as(role) {
       const token = role === "visitor" ? null : (await api.user(role)).token;
       return createHttpApi("", () => token, { fetch: (url, init) => api.app.request(url, init) });

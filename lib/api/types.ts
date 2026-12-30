@@ -40,6 +40,8 @@ export interface Api {
   me(): Promise<User>;
   updateProfile(fullName: string): Promise<User>;
   changePassword(input: { currentPassword: string; newPassword: string }): Promise<void>;
+  /** For good. Bought tickets keep working at the gate, but can no longer be opened in the app. */
+  deleteAccount(password: string): Promise<void>;
 
   hold(matchId: string, seatIds: number[]): Promise<Booking>;
   bookings(): Promise<Booking[]>;

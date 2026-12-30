@@ -32,6 +32,9 @@ export const registerBody = z
 export const loginBody = z.strictObject({ email, password: z.string("Parol yazın.").min(1, "Parol yazın.").max(128) });
 export const passwordBody = z.strictObject({ currentPassword: z.string().max(128), newPassword });
 export const profileBody = z.strictObject({ fullName });
+export const deleteAccountBody = z.strictObject({
+  password: z.string("Parolu yazın.").min(1, "Parolu yazın.").max(128),
+});
 
 export const holdBody = z.strictObject({
   matchId: z.uuid(),

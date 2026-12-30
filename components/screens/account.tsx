@@ -8,20 +8,23 @@ import { ROLE_NAMES } from "@/lib/roles";
 import { useSession } from "@/lib/session";
 import { useAction } from "@/lib/use-load";
 import { Button, ButtonLink, ErrorNotice, Field, Loading, Notice, PageHead, SectionTitle, Wrap } from "../ui";
+import { DeleteAccount } from "./delete-account";
 
 /** Only addresses inside this app, so a crafted link cannot send someone elsewhere after login. */
 const safeReturn = (to: string | null) => (to && /^\/(?![/\\])/.test(to) ? to : null);
 
 export function AccountScreen() {
   const { user, ready } = useSession();
+  const deleting = useSearchParams().get("sil") === "1";
   if (!ready) return <Loading />;
-  return user ? <Profile /> : <SignIn />;
+  return user ? <Profile deleting={deleting} /> : <SignIn deleting={deleting} />;
 }
 
-function SignIn() {
+function SignIn({ deleting }: { deleting: boolean }) {
   const { api, start } = useSession();
-  const router = useRouter();
-  const back = safeReturn(useSearchParams().get("qayit"));
+  const router = useRouter(),
+    params = useSearchParams();
+  const back = deleting ? "/hesab/?sil=1" : safeReturn(params.get("qayit"));
   const [mode, setMode] = useState<"login" | "register">("login");
   const [form, setForm] = useState({ email: "", password: "", fullName: "" });
   const action = useAction();
@@ -70,6 +73,12 @@ function SignIn() {
           {back?.startsWith("/yerler") && (
             <Notice tone="yours" className="mb-6">
               Seçdiyiniz yerlər yadda saxlanıldı. Davam etmək üçün daxil olun.
+            </Notice>
+          )}
+          {deleting && <Notice className="mb-6">Hesabı silmək üçün əvvəlcə daxil olun.</Notice>}
+          {params.get("silindi") === "1" && (
+            <Notice tone="good" className="mb-6">
+              Hesabınız silindi.
             </Notice>
           )}
           <div className="mb-6 flex">
@@ -125,7 +134,7 @@ const DEMO_HINTS: Record<Role, string> = {
   admin: "hər şeyi idarə edir",
 };
 
-function Profile() {
+function Profile({ deleting }: { deleting: boolean }) {
   const { api, user, setUser, end, can } = useSession();
   const router = useRouter();
   const [name, setName] = useState(user!.fullName);
@@ -245,6 +254,9 @@ function Profile() {
             </Button>
             {saved === "password" && <Notice tone="good">Parol dəyişdirildi.</Notice>}
           </form>
+          <div className="border-t-2 border-line pt-8">
+            <DeleteAccount open={deleting} />
+          </div>
         </div>
       </Wrap>
     </>

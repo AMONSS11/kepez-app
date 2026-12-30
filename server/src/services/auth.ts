@@ -5,6 +5,7 @@ import { isPgError, PG, type Db, type Queryable } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { hashPassword, verifyPassword } from "../security/passwords.ts";
 import { isStaff, PERMISSIONS } from "../security/permissions.ts";
+import { closeBooking } from "./bookings.ts";
 import { assertBelow, clearAttempts, countAttempt } from "./limits.ts";
 
 export type UserRow = {
@@ -98,17 +99,21 @@ export async function logout(q: Queryable, token: string) {
   await q.query("DELETE FROM sessions WHERE token_hash = $1", [hashToken(token)]);
 }
 
+/** Asks for the password again before something that matters. Counted, so it cannot be guessed. */
+async function checkPassword(db: Db, userId: string, password: string, onWrong: Record<string, string>) {
+  await countAttempt(db, { key: `password:${userId}`, max: 10, seconds: QUARTER });
+  const { rows } = await db.query<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = $1", [userId]);
+  if (!rows[0] || !(await verifyPassword(password, rows[0].password_hash)))
+    throw new AppError("validation", { fields: onWrong });
+}
+
 export async function changePassword(
   db: Db,
   userId: string,
   token: string,
   input: { currentPassword: string; newPassword: string },
 ) {
-  await countAttempt(db, { key: `password:${userId}`, max: 10, seconds: QUARTER });
-  const { rows } = await db.query<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = $1", [userId]);
-  if (!rows[0] || !(await verifyPassword(input.currentPassword, rows[0].password_hash))) {
-    throw new AppError("validation", { fields: { currentPassword: "Hazırkı parol səhvdir." } });
-  }
+  await checkPassword(db, userId, input.currentPassword, { currentPassword: "Hazırkı parol səhvdir." });
   const passwordHash = await hashPassword(input.newPassword);
   await db.tx(async (q) => {
     await q.query("UPDATE users SET password_hash = $1 WHERE id = $2", [passwordHash, userId]);
@@ -122,4 +127,38 @@ export async function updateProfile(q: Queryable, userId: string, fullName: stri
     userId,
   ]);
   return toUser(rows[0]!);
+}
+
+/**
+ * Removes the name, email and password for good. Unpaid seats go back on sale. Sales and entry records stay
+ * without a name, and bought tickets still open the gate. Someone who has worked for the club stays named in
+ * its journal, and current staff cannot do this at all, so nobody can cover their tracks.
+ */
+export async function deleteAccount(db: Db, userId: string, password: string) {
+  await checkPassword(db, userId, password, { password: "Parol səhvdir." });
+  await db.tx(async (q) => {
+    const { rows } = await q.query<UserRow>("SELECT * FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [
+      userId,
+    ]);
+    const user = rows[0];
+    if (!user) return;
+    if (user.role !== "fan")
+      throw new AppError("conflict", {
+        message: "Əməkdaş hesabı silinmir. Əvvəlcə admin rolunuzu “Azarkeş” etməlidir.",
+      });
+    const unpaid = await q.query<{ id: string }>(
+      "SELECT id FROM bookings WHERE user_id = $1 AND status IN ('held', 'awaiting_payment') ORDER BY id FOR UPDATE",
+      [userId],
+    );
+    for (const booking of unpaid.rows) await closeBooking(q, booking.id);
+    await q.query(
+      `UPDATE users SET email = 'deleted-' || id || '@deleted.invalid', password_hash = '', is_active = false, deleted_at = now(),
+         full_name = CASE WHEN EXISTS (SELECT 1 FROM audit_log WHERE actor_id = $1) OR EXISTS (SELECT 1 FROM ticket_scans WHERE scanned_by = $1)
+           THEN full_name ELSE 'Silinmiş hesab' END
+       WHERE id = $1`,
+      [userId],
+    );
+    await q.query("DELETE FROM sessions WHERE user_id = $1", [userId]);
+    await clearAttempts(q, `login-email:${user.email}`);
+  });
 }

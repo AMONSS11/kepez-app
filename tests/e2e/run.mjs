@@ -324,6 +324,27 @@ const tests = {
     await page.getByRole("heading", { name: "Biletiniz hazırdır" }).waitFor();
   },
 
+  async "a fan deletes their account from the store link, and the login stops working"() {
+    const page = await device(PHONE);
+    const email = `e2e-${Date.now()}@example.com`,
+      secret = "uzun-parol-1";
+    await open(page, "/hesab/?sil=1");
+    await page.getByText("Hesabı silmək üçün əvvəlcə daxil olun.").waitFor();
+    await button(page, "Yeni hesab").click();
+    await page.getByLabel("Ad və soyad").fill("Sınaq Azarkeşi");
+    await page.getByLabel("E-poçt").fill(email);
+    await page.getByLabel("Parol").fill(secret);
+    await button(page, "Hesab yarat").click();
+    await page.getByRole("heading", { name: "Hesabı sil" }).waitFor();
+    await page.getByLabel("Parol", { exact: true }).fill(secret);
+    await button(page, "Hesabı həmişəlik sil").click();
+    await page.getByText("Hesabınız silindi.").waitFor();
+    await page.getByLabel("E-poçt").fill(email);
+    await page.getByLabel("Parol").fill(secret);
+    await page.locator("form").getByRole("button", { name: "Daxil ol" }).click();
+    await page.getByText(/E-poçt və ya parol səhvdir|Bu e-poçt ilə demo hesab yoxdur/).waitFor();
+  },
+
   async "a crafted login link cannot send people to another site"() {
     for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example"]) {
       const page = await device(PHONE);

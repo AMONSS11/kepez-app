@@ -58,7 +58,15 @@ export const DEMO_ACCOUNTS: { role: Role; email: string; fullName: string }[] = 
 
 // ---------- Saved data ----------
 
-type StoredUser = { id: string; email: string; fullName: string; role: Role; isActive: boolean; createdAt: string };
+type StoredUser = {
+  id: string;
+  email: string;
+  fullName: string;
+  role: Role;
+  isActive: boolean;
+  createdAt: string;
+  deletedAt?: string;
+};
 type StoredMatch = MatchInput & {
   id: string;
   offers: Record<string, { priceQepik: number; isOpen: boolean }>;
@@ -421,7 +429,7 @@ export function createDemoApi({ storage, token, now = Date.now, onExpired }: Opt
       matchId: b.matchId,
       matchTitle: `${full.match.homeTeam} – ${full.match.awayTeam}`,
       customerName: user?.fullName ?? "Nümunə azarkeş",
-      customerEmail: user?.email ?? "numune@demo.az",
+      customerEmail: user?.deletedAt ? "" : (user?.email ?? "numune@demo.az"),
       status: full.status,
       totalQepik: b.totalQepik,
       seatCount: b.tickets.length,
@@ -503,7 +511,12 @@ export function createDemoApi({ storage, token, now = Date.now, onExpired }: Opt
       }),
     login: (input) =>
       run((d) => {
-        const user = d.users.find((u) => u.email === input.email.trim().toLowerCase());
+        const email = input.email.trim().toLowerCase();
+        const user = d.users.find((u) => u.email === email);
+        if (!user && DEMO_ACCOUNTS.some((a) => a.email === email))
+          throw refuse("account_disabled", {
+            message: "Bu demo hesabı silmisiniz. Demonu “Sıfırla” düyməsi ilə yenidən başladın.",
+          });
         if (!user) throw refuse("bad_credentials");
         if (!user.isActive) throw refuse("account_disabled");
         return open(d, user);
@@ -525,6 +538,22 @@ export function createDemoApi({ storage, token, now = Date.now, onExpired }: Opt
       run((d) => {
         person(d);
         if (input.newPassword.length < 8) throw invalid({ newPassword: "Parol ən azı 8 simvol olmalıdır." });
+      }),
+    deleteAccount: (password) =>
+      run((d) => {
+        const me = person(d);
+        if (!password) throw invalid({ password: "Parolu yazın." });
+        if (me.role !== "fan")
+          throw refuse("conflict", {
+            message: "Əməkdaş hesabı silinmir. Əvvəlcə admin rolunuzu “Azarkeş” etməlidir.",
+          });
+        const unpaid = (b: StoredBooking) => b.status === "held" || b.status === "awaiting_payment";
+        d.bookings.filter((b) => b.userId === me.id && unpaid(b)).forEach((b) => close(b, "cancelled"));
+        for (const [key, userId] of Object.entries(d.sessions)) if (userId === me.id) delete d.sessions[key];
+        me.email = `deleted-${me.id}@deleted.invalid`;
+        me.fullName = "Silinmiş hesab";
+        me.isActive = false;
+        me.deletedAt = new Date(now()).toISOString();
       }),
 
     hold: (matchId, requested) =>
@@ -854,13 +883,14 @@ export function createDemoApi({ storage, token, now = Date.now, onExpired }: Opt
           staff(d, "users.manage");
           const text = q.trim().toLowerCase();
           return d.users
+            .filter((u) => !u.deletedAt)
             .filter((u) => !text || u.email.includes(text) || u.fullName.toLowerCase().includes(text))
             .map(toUser);
         }),
       updateUser: (id, change) =>
         run((d) => {
           const me = staff(d, "users.manage"),
-            u = d.users.find((x) => x.id === id);
+            u = d.users.find((x) => x.id === id && !x.deletedAt);
           if (!u) throw refuse("not_found");
           const role = change.role ?? u.role,
             isActive = change.isActive ?? u.isActive;

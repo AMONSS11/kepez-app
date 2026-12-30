@@ -10,6 +10,8 @@ export type Backend = {
   as(role: Role | "visitor"): Promise<Api>;
   /** Makes a hold run out now. */
   lapse(bookingId: string): Promise<void>;
+  /** The password of the accounts that `as` returns. */
+  password: string;
 };
 
 const code = (expected: string) => (e: unknown) => (assert.equal((e as { code?: string }).code, expected), true);
@@ -232,6 +234,38 @@ export function apiContract(label: string, start: () => Promise<Backend>) {
       await assert.rejects(admin.admin.updateUser((await admin.me()).id, { role: "fan" }), code("last_admin"));
       assert.ok((await admin.admin.users("")).some((u) => u.id === id));
       assert.ok((await admin.admin.audit()).some((e) => e.entityId === id && e.action === "update"));
+    });
+
+    test("a fan can delete their account: unpaid seats go back on sale, bought tickets still work", async () => {
+      const fan = await club.as("fan");
+      const { id, email } = await fan.me();
+      const [kept, dropped] = await freeSeats(2);
+      const bought = await buy(fan, [kept!]);
+      await fan.hold(matchId, [dropped!]);
+      await assert.rejects(fan.deleteAccount(""), code("validation"));
+      await fan.deleteAccount(club.password);
+      await assert.rejects(fan.me(), code("unauthenticated"));
+
+      const map = await admin.seatMap(matchId, "S4");
+      assert.deepEqual(
+        [kept, dropped].map((seat) => map.seats.find((s) => s.id === seat)!.state),
+        ["taken", "free"],
+      );
+      const gate = await club.as("gate");
+      const entry = await gate.scan({ code: bought.tickets[0]!.qr!, matchId, gate: "1" });
+      assert.equal(entry.result, "accepted");
+
+      assert.ok(!(await admin.admin.users("")).some((u) => u.id === id), "the account is gone from the list");
+      await assert.rejects(admin.admin.updateUser(id, { isActive: true }), code("not_found"));
+      assert.deepEqual(await admin.admin.bookings({ q: email }), []);
+      const [booking] = await admin.admin.bookings({ q: bought.reference });
+      assert.deepEqual([booking!.customerName, booking!.customerEmail], ["Silinmiş hesab", ""]);
+    });
+
+    test("staff accounts cannot delete themselves", async () => {
+      const cashier = await club.as("cashier");
+      await assert.rejects(cashier.deleteAccount(club.password), code("conflict"));
+      assert.equal((await cashier.me()).role, "cashier");
     });
 
     test("profile names can be changed and logging out ends the session", async () => {
