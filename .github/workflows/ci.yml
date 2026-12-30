@@ -111,7 +111,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm install
-      # The exact files that passed the browser tests, not a second build.
+      # The files built and tested above, not a new build.
       - uses: actions/download-artifact@v8
         with:
           name: web
