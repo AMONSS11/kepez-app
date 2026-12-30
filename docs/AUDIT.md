@@ -2,7 +2,7 @@
 
 Inspected on 30 December 2026: the public repository `AMONSS11/kepez-app`, commit `e177a66`, with all three source ZIPs, the full commit history and all four GitHub Actions runs.
 
-`AMONSS11/kepez-android`, the repository named in the brief, could not be opened. GitHub shows a 404 page for it to anyone who is not signed in, so it is private or has another name. If it holds different code, that code still needs its own audit.
+`AMONSS11/kepez-android`, the repository named in the brief, could not be opened, and it is not among the repositories the linked GitHub account offers. The owner chose `kepez-app` as the home for this work. If `kepez-android` holds different code, that code still needs its own audit.
 
 ## What it was
 
