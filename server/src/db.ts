@@ -6,7 +6,12 @@ export type Queryable = {
 };
 
 /** PostgreSQL error codes the application reacts to. */
-export const PG = { uniqueViolation: "23505", foreignKeyViolation: "23503", serialization: "40001", deadlock: "40P01" } as const;
+export const PG = {
+  uniqueViolation: "23505",
+  foreignKeyViolation: "23503",
+  serialization: "40001",
+  deadlock: "40P01",
+} as const;
 
 export function isPgError(e: unknown, code: string, constraint?: string): boolean {
   const err = e as { code?: unknown; constraint?: unknown } | null;
@@ -19,7 +24,9 @@ export class Db implements Queryable {
   constructor(connectionString: string, max = 10) {
     this.#pool = new pg.Pool({ connectionString, max });
     // A dropped idle connection must not take the whole server down.
-    this.#pool.on("error", (e: Error) => console.error(JSON.stringify({ level: "error", msg: "database connection lost", error: e.message })));
+    this.#pool.on("error", (e: Error) =>
+      console.error(JSON.stringify({ level: "error", msg: "database connection lost", error: e.message })),
+    );
   }
 
   async query<T extends object = Row>(text: string, params?: unknown[]) {
@@ -38,7 +45,9 @@ export class Db implements Queryable {
         await client.query("COMMIT");
         return result;
       } catch (e) {
-        await client.query("ROLLBACK").catch((err: Error) => { broken = err; });
+        await client.query("ROLLBACK").catch((err: Error) => {
+          broken = err;
+        });
         const retryable = isPgError(e, PG.serialization) || isPgError(e, PG.deadlock);
         if (!retryable || attempt >= 4) throw e;
       } finally {

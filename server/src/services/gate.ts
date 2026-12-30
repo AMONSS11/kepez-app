@@ -7,9 +7,15 @@ import { readTicketCode } from "../security/ticket-codes.ts";
 type SeatRow = { sector_id: string; row_label: string; seat_label: string };
 type TicketRow = SeatRow & { match_id: string; status: "held" | "valid" | "used" | "void"; used_at: Date | null };
 
-const seatOf = (r: SeatRow | undefined) => (r ? { sectorId: r.sector_id, rowLabel: r.row_label, seatLabel: r.seat_label } : null);
+const seatOf = (r: SeatRow | undefined) =>
+  r ? { sectorId: r.sector_id, rowLabel: r.row_label, seatLabel: r.seat_label } : null;
 
-export async function scanTicket(db: Db, config: Config, stewardId: string, input: { code: string; matchId: string; gate: string }): Promise<ScanOutcome> {
+export async function scanTicket(
+  db: Db,
+  config: Config,
+  stewardId: string,
+  input: { code: string; matchId: string; gate: string },
+): Promise<ScanOutcome> {
   const ticketId = readTicketCode(input.code.trim(), config.ticketKeys);
 
   return db.tx(async (q) => {
@@ -33,14 +39,21 @@ export async function scanTicket(db: Db, config: Config, stewardId: string, inpu
       }
       if (!ticket) {
         const found = await q.query<TicketRow>(
-          "SELECT t.match_id, t.status, t.used_at, s.sector_id, s.row_label, s.seat_label FROM tickets t JOIN seats s ON s.id = t.seat_id WHERE t.id = $1", [ticketId]);
+          "SELECT t.match_id, t.status, t.used_at, s.sector_id, s.row_label, s.seat_label FROM tickets t JOIN seats s ON s.id = t.seat_id WHERE t.id = $1",
+          [ticketId],
+        );
         ticket = found.rows[0];
         if (ticket) {
-          result = ticket.match_id !== input.matchId ? "wrong_match"
-            : !matchOpen ? "match_closed"
-            : ticket.status === "used" ? "already_used"
-            : ticket.status === "held" ? "unpaid"
-            : "cancelled";
+          result =
+            ticket.match_id !== input.matchId
+              ? "wrong_match"
+              : !matchOpen
+                ? "match_closed"
+                : ticket.status === "used"
+                  ? "already_used"
+                  : ticket.status === "held"
+                    ? "unpaid"
+                    : "cancelled";
         }
       }
     }
@@ -59,14 +72,30 @@ export async function scanTicket(db: Db, config: Config, stewardId: string, inpu
 }
 
 export async function listScans(q: Queryable, matchId: string): Promise<ScanLogEntry[]> {
-  const { rows } = await q.query<{ id: string; result: ScanResult; scanned_at: Date; used_at: Date | null; gate: string; steward: string; match_id: string } & SeatRow>(
+  const { rows } = await q.query<
+    {
+      id: string;
+      result: ScanResult;
+      scanned_at: Date;
+      used_at: Date | null;
+      gate: string;
+      steward: string;
+      match_id: string;
+    } & SeatRow
+  >(
     `SELECT l.id, l.result, l.scanned_at, l.gate, l.match_id, u.full_name AS steward, t.used_at, s.sector_id, s.row_label, s.seat_label
      FROM ticket_scans l JOIN users u ON u.id = l.scanned_by LEFT JOIN tickets t ON t.id = l.ticket_id LEFT JOIN seats s ON s.id = t.seat_id
      WHERE l.match_id = $1 ORDER BY l.id DESC LIMIT 100`,
     [matchId],
   );
   return rows.map((r) => ({
-    id: r.id, result: r.result, scannedAt: r.scanned_at.toISOString(), seat: r.sector_id ? seatOf(r) : null,
-    usedAt: r.result === "already_used" ? (r.used_at?.toISOString() ?? null) : null, matchId: r.match_id, gate: r.gate, scannedBy: r.steward,
+    id: r.id,
+    result: r.result,
+    scannedAt: r.scanned_at.toISOString(),
+    seat: r.sector_id ? seatOf(r) : null,
+    usedAt: r.result === "already_used" ? (r.used_at?.toISOString() ?? null) : null,
+    matchId: r.match_id,
+    gate: r.gate,
+    scannedBy: r.steward,
   }));
 }

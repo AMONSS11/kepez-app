@@ -6,7 +6,10 @@ import { countBy, startApi } from "./helpers.ts";
 
 let api: Awaited<ReturnType<typeof startApi>>;
 let steward: Awaited<ReturnType<typeof api.user>>;
-before(async () => { api = await startApi(); steward = await api.user("gate", "Nəzarətçi"); });
+before(async () => {
+  api = await startApi();
+  steward = await api.user("gate", "Nəzarətçi");
+});
 
 const scan = (code: string, matchId: string, token = steward.token) =>
   api.call<ScanOutcome>("POST", "/v1/gate/scan", { token, body: { code, matchId, gate: "Qapı 1" } });
@@ -14,8 +17,17 @@ const scan = (code: string, matchId: string, token = steward.token) =>
 async function ticket(match: string, seats = 1) {
   const fan = await api.user("fan", "Rəşad Quliyev");
   const { rows } = await api.db.query<{ id: number }>(
-    `SELECT s.id FROM seats s WHERE s.sector_id = 'A' AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.seat_id = s.id AND t.match_id = $1 AND t.status <> 'void') ORDER BY s.id LIMIT $2`, [match, seats]);
-  return { fan, booking: await api.buy(fan.token, match, rows.map((r) => r.id)) };
+    `SELECT s.id FROM seats s WHERE s.sector_id = 'A' AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.seat_id = s.id AND t.match_id = $1 AND t.status <> 'void') ORDER BY s.id LIMIT $2`,
+    [match, seats],
+  );
+  return {
+    fan,
+    booking: await api.buy(
+      fan.token,
+      match,
+      rows.map((r) => r.id),
+    ),
+  };
 }
 
 test("only gate staff can check tickets", async () => {
@@ -43,7 +55,10 @@ test("a screenshot shown at 20 gates at the same moment gets one person in", asy
   const match = await api.match();
   const { booking } = await ticket(match);
   const replies = await Promise.all(Array.from({ length: 20 }, () => scan(booking.tickets[0]!.qr!, match)));
-  assert.deepEqual(countBy(replies, (r) => r.body.result), { accepted: 1, already_used: 19 });
+  assert.deepEqual(
+    countBy(replies, (r) => r.body.result),
+    { accepted: 1, already_used: 19 },
+  );
 });
 
 test("each ticket in a group is checked separately", async () => {
@@ -75,7 +90,9 @@ test("no ticket works once the match is cancelled or over", async () => {
   const { booking } = await ticket(match);
   await api.db.query("UPDATE matches SET status = 'cancelled' WHERE id = $1", [match]);
   assert.equal((await scan(booking.tickets[0]!.qr!, match)).body.result, "match_closed");
-  const { rows } = await api.db.query<{ status: string }>("SELECT status FROM tickets WHERE booking_id = $1", [booking.id]);
+  const { rows } = await api.db.query<{ status: string }>("SELECT status FROM tickets WHERE booking_id = $1", [
+    booking.id,
+  ]);
   assert.equal(rows[0]!.status, "valid");
 });
 
@@ -86,10 +103,16 @@ test("every attempt is logged, newest first, and the log cannot be rewritten", a
   await scan(booking.tickets[0]!.qr!, match);
   await scan("rubbish", match);
   const log = await api.call<ScanLogEntry[]>("GET", `/v1/gate/log?matchId=${match}`, { token: steward.token });
-  assert.deepEqual(log.body.map((e) => e.result), ["invalid", "already_used", "accepted"]);
+  assert.deepEqual(
+    log.body.map((e) => e.result),
+    ["invalid", "already_used", "accepted"],
+  );
   assert.equal(log.body[0]!.gate, "Qapı 1");
   assert.equal(log.body[0]!.scannedBy, "Nəzarətçi");
-  await assert.rejects(api.db.query("UPDATE ticket_scans SET result = 'accepted' WHERE match_id = $1", [match]), /append-only/);
+  await assert.rejects(
+    api.db.query("UPDATE ticket_scans SET result = 'accepted' WHERE match_id = $1", [match]),
+    /append-only/,
+  );
   await assert.rejects(api.db.query("DELETE FROM ticket_scans WHERE match_id = $1", [match]), /append-only/);
 });
 

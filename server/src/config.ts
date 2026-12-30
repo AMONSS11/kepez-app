@@ -17,7 +17,9 @@ export type Config = {
   staffSessionHours: number;
 };
 
-const signingKey = z.string().regex(/^[0-9a-f]{64}$/i, "must be 64 hex characters (make one with: openssl rand -hex 32)");
+const signingKey = z
+  .string()
+  .regex(/^[0-9a-f]{64}$/i, "must be 64 hex characters (make one with: openssl rand -hex 32)");
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -43,14 +45,20 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   }
   const e = parsed.data;
   if (e.NODE_ENV === "production" && e.PAYMENT_MODE === "demo") {
-    throw new Error("PAYMENT_MODE=demo gives out tickets for free, so it is not allowed when NODE_ENV=production. Use cashdesk.");
+    throw new Error(
+      "PAYMENT_MODE=demo gives out tickets for free, so it is not allowed when NODE_ENV=production. Use cashdesk.",
+    );
   }
   return {
     env: e.NODE_ENV,
     port: e.PORT,
     databaseUrl: e.DATABASE_URL,
-    ticketKeys: [e.TICKET_SIGNING_KEY, e.TICKET_SIGNING_KEY_PREVIOUS].filter((k) => k !== undefined).map((k) => Buffer.from(k, "hex")),
-    corsOrigins: e.CORS_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean),
+    ticketKeys: [e.TICKET_SIGNING_KEY, e.TICKET_SIGNING_KEY_PREVIOUS]
+      .filter((k) => k !== undefined)
+      .map((k) => Buffer.from(k, "hex")),
+    corsOrigins: e.CORS_ORIGINS.split(",")
+      .map((o) => o.trim())
+      .filter(Boolean),
     trustProxy: e.TRUST_PROXY === "true",
     paymentMode: e.PAYMENT_MODE,
     holdMinutes: e.HOLD_MINUTES,

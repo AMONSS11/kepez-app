@@ -16,7 +16,10 @@ const LAPSED = "b.status IN ('held', 'awaiting_payment') AND b.expires_at <= now
 
 async function expire(q: Queryable, bookingIds: string[]) {
   if (!bookingIds.length) return;
-  await q.query("UPDATE bookings SET status = 'expired', expires_at = NULL, closed_at = now() WHERE id = ANY($1::uuid[])", [bookingIds]);
+  await q.query(
+    "UPDATE bookings SET status = 'expired', expires_at = NULL, closed_at = now() WHERE id = ANY($1::uuid[])",
+    [bookingIds],
+  );
   await q.query("UPDATE tickets SET status = 'void' WHERE booking_id = ANY($1::uuid[])", [bookingIds]);
 }
 
@@ -29,14 +32,22 @@ export async function releaseLapsedSeats(q: Queryable, matchId: string, seatIds:
      ORDER BY b.id FOR UPDATE`,
     [matchId, seatIds],
   );
-  await expire(q, rows.map((r) => r.id));
+  await expire(
+    q,
+    rows.map((r) => r.id),
+  );
 }
 
 /** Housekeeping, run every minute. Bookings never depend on it: lapsed holds are ignored everywhere. */
 export async function releaseLapsedBookings(db: Db): Promise<number> {
   return db.tx(async (q) => {
-    const { rows } = await q.query<{ id: string }>(`SELECT b.id FROM bookings b WHERE ${LAPSED} ORDER BY b.id FOR UPDATE SKIP LOCKED`);
-    await expire(q, rows.map((r) => r.id));
+    const { rows } = await q.query<{ id: string }>(
+      `SELECT b.id FROM bookings b WHERE ${LAPSED} ORDER BY b.id FOR UPDATE SKIP LOCKED`,
+    );
+    await expire(
+      q,
+      rows.map((r) => r.id),
+    );
     return rows.length;
   });
 }
@@ -50,7 +61,13 @@ export async function occupiedSeats(q: Queryable, matchId: string, seatIds: numb
   return rows.map((r) => r.seat_id);
 }
 
-export async function holdSeats(db: Db, config: Config, userId: string, matchId: string, requested: number[]): Promise<Booking> {
+export async function holdSeats(
+  db: Db,
+  config: Config,
+  userId: string,
+  matchId: string,
+  requested: number[],
+): Promise<Booking> {
   // Always in the same order, so two overlapping requests queue up instead of blocking each other.
   const seatIds = [...new Set(requested)].sort((a, b) => a - b);
   if (seatIds.length > config.maxSeatsPerMatch) throw new AppError("seat_limit");
@@ -73,17 +90,30 @@ export async function holdSeats(db: Db, config: Config, userId: string, matchId:
   }
 }
 
-async function insertHold(q: Queryable, config: Config, userId: string, matchId: string, seatIds: number[]): Promise<string> {
+async function insertHold(
+  q: Queryable,
+  config: Config,
+  userId: string,
+  matchId: string,
+  seatIds: number[],
+): Promise<string> {
   // One fan's requests for one match run one at a time, so the seat limit cannot be raced.
   await q.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`hold:${userId}:${matchId}`]);
 
   // FOR SHARE: many fans can book at once, but an admin change to the match has to wait its turn.
   const match = await q.query<{ status: string; bookable: boolean }>(
-    "SELECT status, (status = 'on_sale' AND (kickoff_at IS NULL OR kickoff_at > now())) AS bookable FROM matches WHERE id = $1 FOR SHARE", [matchId]);
+    "SELECT status, (status = 'on_sale' AND (kickoff_at IS NULL OR kickoff_at > now())) AS bookable FROM matches WHERE id = $1 FOR SHARE",
+    [matchId],
+  );
   if (!match.rows[0] || match.rows[0].status === "draft") throw notFound();
   if (!match.rows[0].bookable) throw new AppError("sales_closed");
 
-  const { rows: seats } = await q.query<{ id: number; price_qepik: number | null; is_open: boolean | null; blocked: boolean }>(
+  const { rows: seats } = await q.query<{
+    id: number;
+    price_qepik: number | null;
+    is_open: boolean | null;
+    blocked: boolean;
+  }>(
     `SELECT s.id, ms.price_qepik, ms.is_open, EXISTS (SELECT 1 FROM seat_blocks sb WHERE sb.match_id = $1 AND sb.seat_id = s.id) AS blocked
      FROM seats s LEFT JOIN match_sectors ms ON ms.sector_id = s.sector_id AND ms.match_id = $1
      WHERE s.id = ANY($2::int[]) ORDER BY s.id`,
@@ -122,7 +152,10 @@ async function insertHold(q: Queryable, config: Config, userId: string, matchId:
 type Locked = { id: string; user_id: string; status: BookingStatus; lapsed: boolean };
 
 export async function lockBooking(q: Queryable, id: string): Promise<Locked> {
-  const { rows } = await q.query<Locked>(`SELECT b.id, b.user_id, b.status, (${LAPSED}) AS lapsed FROM bookings b WHERE b.id = $1 FOR UPDATE`, [id]);
+  const { rows } = await q.query<Locked>(
+    `SELECT b.id, b.user_id, b.status, (${LAPSED}) AS lapsed FROM bookings b WHERE b.id = $1 FOR UPDATE`,
+    [id],
+  );
   if (!rows[0]) throw notFound();
   return rows[0];
 }
@@ -135,7 +168,10 @@ async function lockOwnBooking(q: Queryable, id: string, userId: string) {
 
 /** Marks a booking paid and makes its tickets usable. */
 export async function finishBooking(q: Queryable, id: string, method: "demo" | "cashdesk") {
-  await q.query("UPDATE bookings SET status = 'confirmed', payment_method = $2, confirmed_at = now(), expires_at = NULL WHERE id = $1", [id, method]);
+  await q.query(
+    "UPDATE bookings SET status = 'confirmed', payment_method = $2, confirmed_at = now(), expires_at = NULL WHERE id = $1",
+    [id, method],
+  );
   await q.query("UPDATE tickets SET status = 'valid' WHERE booking_id = $1 AND status = 'held'", [id]);
 }
 
@@ -166,16 +202,29 @@ export async function confirmBooking(db: Db, config: Config, userId: string, id:
 export async function cancelOwnBooking(db: Db, config: Config, userId: string, id: string): Promise<Booking> {
   await db.tx(async (q) => {
     const booking = await lockOwnBooking(q, id, userId);
-    if (booking.status === "confirmed") throw new AppError("conflict", { message: "Ödənilmiş bileti ləğv etmək üçün kluba müraciət edin." });
+    if (booking.status === "confirmed")
+      throw new AppError("conflict", { message: "Ödənilmiş bileti ləğv etmək üçün kluba müraciət edin." });
     if (booking.status === "held" || booking.status === "awaiting_payment") await closeBooking(q, id);
   });
   return getBooking(db, config, id);
 }
 
 type BookingRow = MatchRow & {
-  booking_id: string; reference: string; booking_status: BookingStatus; lapsed: boolean; total_qepik: number; expires_at: Date | null;
-  booked_at: Date; payment_method: string | null; ticket_id: string; sector_id: string; row_label: string; seat_label: string;
-  price_qepik: number; ticket_status: TicketStatus; used_at: Date | null;
+  booking_id: string;
+  reference: string;
+  booking_status: BookingStatus;
+  lapsed: boolean;
+  total_qepik: number;
+  expires_at: Date | null;
+  booked_at: Date;
+  payment_method: string | null;
+  ticket_id: string;
+  sector_id: string;
+  row_label: string;
+  seat_label: string;
+  price_qepik: number;
+  ticket_status: TicketStatus;
+  used_at: Date | null;
 };
 
 async function loadBookings(q: Queryable, config: Config, where: string, param: string): Promise<Booking[]> {
@@ -192,15 +241,26 @@ async function loadBookings(q: Queryable, config: Config, where: string, param: 
     let booking = found.get(r.booking_id);
     if (!booking) {
       booking = {
-        id: r.booking_id, reference: r.reference, match: toMatch(r), status: r.lapsed ? "expired" : r.booking_status, totalQepik: r.total_qepik,
-        expiresAt: r.lapsed ? null : (r.expires_at?.toISOString() ?? null), createdAt: r.booked_at.toISOString(),
-        isDemo: config.paymentMode === "demo" || r.payment_method === "demo", tickets: [],
+        id: r.booking_id,
+        reference: r.reference,
+        match: toMatch(r),
+        status: r.lapsed ? "expired" : r.booking_status,
+        totalQepik: r.total_qepik,
+        expiresAt: r.lapsed ? null : (r.expires_at?.toISOString() ?? null),
+        createdAt: r.booked_at.toISOString(),
+        isDemo: config.paymentMode === "demo" || r.payment_method === "demo",
+        tickets: [],
       };
       found.set(r.booking_id, booking);
     }
     booking.tickets.push({
-      id: r.ticket_id, sectorId: r.sector_id, rowLabel: r.row_label, seatLabel: r.seat_label, priceQepik: r.price_qepik,
-      status: r.lapsed ? "void" : r.ticket_status, usedAt: r.used_at?.toISOString() ?? null,
+      id: r.ticket_id,
+      sectorId: r.sector_id,
+      rowLabel: r.row_label,
+      seatLabel: r.seat_label,
+      priceQepik: r.price_qepik,
+      status: r.lapsed ? "void" : r.ticket_status,
+      usedAt: r.used_at?.toISOString() ?? null,
       qr: r.ticket_status === "valid" ? signTicket(r.ticket_id, config.ticketKeys[0]!) : null,
     });
   }
@@ -217,4 +277,5 @@ export async function getBooking(q: Queryable, config: Config, id: string, owner
   return booking;
 }
 
-export const listOwnBookings = (q: Queryable, config: Config, userId: string) => loadBookings(q, config, "b.user_id = $1", userId);
+export const listOwnBookings = (q: Queryable, config: Config, userId: string) =>
+  loadBookings(q, config, "b.user_id = $1", userId);

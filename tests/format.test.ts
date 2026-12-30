@@ -22,7 +22,10 @@ test("a late evening in UTC is already the next day in Gəncə", () => {
 });
 
 test("the year appears only when it is not this year", () => {
-  assert.equal(kickoff("2025-05-01T12:00:00Z", new Date("2027-01-02T00:00:00Z")).long, "1 may 2025, cümə axşamı, 16:00");
+  assert.equal(
+    kickoff("2025-05-01T12:00:00Z", new Date("2027-01-02T00:00:00Z")).long,
+    "1 may 2025, cümə axşamı, 16:00",
+  );
 });
 
 test("a match without a date says so", () => {

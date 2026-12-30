@@ -4,7 +4,20 @@
 const HOUR = 3_600_000;
 const BAKU = 4 * HOUR;
 
-const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
+const MONTHS = [
+  "yanvar",
+  "fevral",
+  "mart",
+  "aprel",
+  "may",
+  "iyun",
+  "iyul",
+  "avqust",
+  "sentyabr",
+  "oktyabr",
+  "noyabr",
+  "dekabr",
+];
 const MONTHS_SHORT = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"];
 const WEEKDAYS = ["bazar", "bazar ertəsi", "çərşənbə axşamı", "çərşənbə", "cümə axşamı", "cümə", "şənbə"];
 
@@ -13,20 +26,41 @@ const inBaku = (time: number) => new Date(time + BAKU);
 
 /** 1250 → "12,50 ₼". Prices are kept in qəpik so no rounding ever creeps in. */
 export function money(qepik: number): string {
-  const manat = Math.floor(qepik / 100).toString().replace(/\B(?=(\d{3})+$)/g, " ");
+  const manat = Math.floor(qepik / 100)
+    .toString()
+    .replace(/\B(?=(\d{3})+$)/g, " ");
   return qepik % 100 ? `${manat},${two(qepik % 100)} ₼` : `${manat} ₼`;
 }
 
-export type Kickoff = { known: boolean; day: string; month: string; monthShort: string; weekday: string; time: string; long: string };
+export type Kickoff = {
+  known: boolean;
+  day: string;
+  month: string;
+  monthShort: string;
+  weekday: string;
+  time: string;
+  long: string;
+};
 
 export function kickoff(iso: string | null, now = new Date()): Kickoff {
-  if (!iso) return { known: false, day: "", month: "", monthShort: "", weekday: "", time: "", long: "Tarix təyin ediləcək" };
+  if (!iso)
+    return { known: false, day: "", month: "", monthShort: "", weekday: "", time: "", long: "Tarix təyin ediləcək" };
   const d = inBaku(Date.parse(iso));
-  const day = String(d.getUTCDate()), month = MONTHS[d.getUTCMonth()]!, weekday = WEEKDAYS[d.getUTCDay()]!;
+  const day = String(d.getUTCDate()),
+    month = MONTHS[d.getUTCMonth()]!,
+    weekday = WEEKDAYS[d.getUTCDay()]!;
   const time = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
   const sameYear = d.getUTCFullYear() === inBaku(now.getTime()).getUTCFullYear();
   const date = sameYear ? `${day} ${month}` : `${day} ${month} ${d.getUTCFullYear()}`;
-  return { known: true, day, month, monthShort: MONTHS_SHORT[d.getUTCMonth()]!, weekday, time, long: `${date}, ${weekday}, ${time}` };
+  return {
+    known: true,
+    day,
+    month,
+    monthShort: MONTHS_SHORT[d.getUTCMonth()]!,
+    weekday,
+    time,
+    long: `${date}, ${weekday}, ${time}`,
+  };
 }
 
 /** "30 dekabr 2026" */
@@ -50,4 +84,5 @@ export function clock(ms: number): string {
 
 /** For <input type="datetime-local">, which has no time zone of its own. */
 export const toBakuInput = (iso: string | null) => (iso ? inBaku(Date.parse(iso)).toISOString().slice(0, 16) : "");
-export const fromBakuInput = (value: string) => (value ? new Date(Date.parse(`${value}:00Z`) - BAKU).toISOString() : null);
+export const fromBakuInput = (value: string) =>
+  value ? new Date(Date.parse(`${value}:00Z`) - BAKU).toISOString() : null;

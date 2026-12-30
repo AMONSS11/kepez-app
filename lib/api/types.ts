@@ -1,6 +1,23 @@
 import type {
-  AdminBooking, AuditEntry, Booking, BookingStatus, ClubSettings, ErrorCode, Match, MatchDetail, MatchInput, MatchReport,
-  NewsInput, NewsItem, Role, ScanLogEntry, ScanOutcome, SeatMap, SectorOffer, Session, User,
+  AdminBooking,
+  AuditEntry,
+  Booking,
+  BookingStatus,
+  ClubSettings,
+  ErrorCode,
+  Match,
+  MatchDetail,
+  MatchInput,
+  MatchReport,
+  NewsInput,
+  NewsItem,
+  Role,
+  ScanLogEntry,
+  ScanOutcome,
+  SeatMap,
+  SectorOffer,
+  Session,
+  User,
 } from "../contract.ts";
 
 export type SectorSummary = { id: string; tier: string; seatCount: number };

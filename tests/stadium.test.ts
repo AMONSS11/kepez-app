@@ -6,7 +6,16 @@ test("the stadium plan is unchanged from the original app", () => {
   assert.equal(SECTORS.length, 40);
   assert.equal(new Set(SECTORS.map((s) => s.id)).size, 40);
   assert.deepEqual(Object.keys(LAYOUTS), ["S3", "S4", "S5"]);
-  assert.deepEqual(Object.entries(TIERS).map(([k, [price]]) => [k, price]), [["r", 3], ["g", 5], ["d", 10], ["l", 20], ["n", 0]]);
+  assert.deepEqual(
+    Object.entries(TIERS).map(([k, [price]]) => [k, price]),
+    [
+      ["r", 3],
+      ["g", 5],
+      ["d", 10],
+      ["l", 20],
+      ["n", 0],
+    ],
+  );
 });
 
 test("every sector fits on the map and no two overlap", () => {
@@ -30,5 +39,8 @@ test("seats are numbered along the row and gaps do not use up a number", () => {
 });
 
 test("the known sectors have the seats read from the club's plan", () => {
-  assert.deepEqual(["S3", "S4", "S5"].map((id) => planSeats(LAYOUTS[id]!).length), [352, 263, 352]);
+  assert.deepEqual(
+    ["S3", "S4", "S5"].map((id) => planSeats(LAYOUTS[id]!).length),
+    [352, 263, 352],
+  );
 });

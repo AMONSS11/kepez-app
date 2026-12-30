@@ -23,7 +23,10 @@ test("a ticket code fits a small 33 × 33 square", () => {
 });
 
 test("the square grows with the text and too much text is an error", () => {
-  assert.deepEqual([14, 15, 26, 27, 62, 63, 106].map((n) => qrMatrix("x".repeat(n)).length), [21, 25, 25, 29, 33, 37, 41]);
+  assert.deepEqual(
+    [14, 15, 26, 27, 62, 63, 106].map((n) => qrMatrix("x".repeat(n)).length),
+    [21, 25, 25, 29, 33, 37, 41],
+  );
   assert.throws(() => qrMatrix("x".repeat(107)), /too long/i);
 });
 

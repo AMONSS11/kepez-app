@@ -6,21 +6,29 @@ import { apiContract } from "./api-contract.ts";
 
 apiContract("demo mode, running inside the app", async () => {
   const storage = memoryStorage();
-  let clock = Date.now(), fans = 0;
+  let clock = Date.now(),
+    fans = 0;
   const now = () => clock;
   const open = (token: string | null) => createDemoApi({ storage, token: () => token, now });
   return {
     async as(role: Role | "visitor") {
       if (role === "visitor") return open(null);
       if (role !== "fan") return open(demoToken(role));
-      const session = await open(null).register({ email: `fan${++fans}@example.com`, password: "uzun-parol-1", fullName: "Yeni Azarkeş" });
+      const session = await open(null).register({
+        email: `fan${++fans}@example.com`,
+        password: "uzun-parol-1",
+        fullName: "Yeni Azarkeş",
+      });
       return open(session.token);
     },
-    async lapse() { clock += 10 * 60_000 + 1; },
+    async lapse() {
+      clock += 10 * 60_000 + 1;
+    },
   };
 });
 
-const phone = (storage = memoryStorage(), role: Role = "fan", now = Date.now) => createDemoApi({ storage, token: () => demoToken(role), now });
+const phone = (storage = memoryStorage(), role: Role = "fan", now = Date.now) =>
+  createDemoApi({ storage, token: () => demoToken(role), now });
 
 test("the demo opens with something to look at", async () => {
   const api = phone();
@@ -66,7 +74,17 @@ test("the demo starts over once its next match has passed", async () => {
 });
 
 test("the demo works when the browser refuses to store anything", async () => {
-  const blocked = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("denied"); }, removeItem() { throw new Error("denied"); } };
+  const blocked = {
+    getItem() {
+      throw new Error("denied");
+    },
+    setItem() {
+      throw new Error("denied");
+    },
+    removeItem() {
+      throw new Error("denied");
+    },
+  };
   const api = createDemoApi({ storage: blocked, token: () => demoToken("fan") });
   const match = (await api.matches()).find((m) => m.isBookable)!;
   const seat = (await api.seatMap(match.id, "S4")).seats.find((s) => s.state === "free")!;

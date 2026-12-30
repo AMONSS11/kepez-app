@@ -16,10 +16,15 @@ export async function migrate(db: Db): Promise<string[]> {
     await db.tx(async (q) => {
       // Two servers starting together take turns here.
       await q.query("SELECT pg_advisory_xact_lock(727001)");
-      await q.query("CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())");
-      const { rows } = await q.query<{ checksum: string }>("SELECT checksum FROM schema_migrations WHERE name = $1", [name]);
+      await q.query(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())",
+      );
+      const { rows } = await q.query<{ checksum: string }>("SELECT checksum FROM schema_migrations WHERE name = $1", [
+        name,
+      ]);
       if (rows[0]) {
-        if (rows[0].checksum !== checksum) throw new Error(`${name} was edited after it was applied. Add a new migration file instead.`);
+        if (rows[0].checksum !== checksum)
+          throw new Error(`${name} was edited after it was applied. Add a new migration file instead.`);
         return;
       }
       await q.query(sql);

@@ -25,12 +25,14 @@ test("a damaged password hash is refused instead of crashing", async () => {
 });
 
 test("a ticket code reads back to the ticket it was made for", () => {
-  const k = key(), id = randomUUID();
+  const k = key(),
+    id = randomUUID();
   assert.equal(readTicketCode(signTicket(id, k), [k]), id);
 });
 
 test("changing any single character of a ticket code makes it invalid", () => {
-  const k = key(), code = signTicket(randomUUID(), k);
+  const k = key(),
+    code = signTicket(randomUUID(), k);
   for (let i = 0; i < code.length; i++) {
     // The last character of each base64url part carries padding bits, so try several swaps.
     for (const ch of ["A", "z", "7", "-"]) {
@@ -46,13 +48,22 @@ test("a code signed with someone else's key is refused", () => {
 });
 
 test("codes signed with the previous key still work while keys are being changed", () => {
-  const oldKey = key(), newKey = key(), id = randomUUID();
+  const oldKey = key(),
+    newKey = key(),
+    id = randomUUID();
   assert.equal(readTicketCode(signTicket(id, oldKey), [newKey, oldKey]), id);
 });
 
 test("text that is not a ticket code is refused", () => {
   const k = key();
-  for (const junk of ["", "KPZ1", "KPZ1..", "https://example.com", "DEMO." + randomUUID(), "KPZ1." + "A".repeat(5000)]) {
+  for (const junk of [
+    "",
+    "KPZ1",
+    "KPZ1..",
+    "https://example.com",
+    "DEMO." + randomUUID(),
+    "KPZ1." + "A".repeat(5000),
+  ]) {
     assert.equal(readTicketCode(junk, [k]), null);
   }
 });

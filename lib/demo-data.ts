@@ -3,7 +3,9 @@
 import { CLUB } from "./club.ts";
 import type { MatchInput, NewsInput } from "./contract.ts";
 
-const DAY = 864e5, HOUR = 36e5, BAKU = 4 * HOUR;
+const DAY = 864e5,
+  HOUR = 36e5,
+  BAKU = 4 * HOUR;
 
 /** The first Saturday at least `minDays` away, at `hour` o'clock in Gəncə. */
 function saturday(now: number, minDays: number, hour: number): string {
@@ -14,9 +16,22 @@ function saturday(now: number, minDays: number, hour: number): string {
 }
 
 export function demoMatches(now = Date.now()): MatchInput[] {
-  const match = (home: string, away: string, kickoffAt: string | null, status: MatchInput["status"], score?: [number, number]): MatchInput => ({
-    competition: "Premyer Liqa", homeTeam: home, awayTeam: away, kickoffAt, status, notes: "",
-    venue: home === CLUB.name ? CLUB.stadium : `${home} stadionu`, homeScore: score?.[0] ?? null, awayScore: score?.[1] ?? null,
+  const match = (
+    home: string,
+    away: string,
+    kickoffAt: string | null,
+    status: MatchInput["status"],
+    score?: [number, number],
+  ): MatchInput => ({
+    competition: "Premyer Liqa",
+    homeTeam: home,
+    awayTeam: away,
+    kickoffAt,
+    status,
+    notes: "",
+    venue: home === CLUB.name ? CLUB.stadium : `${home} stadionu`,
+    homeScore: score?.[0] ?? null,
+    awayScore: score?.[1] ?? null,
   });
   return [
     match(CLUB.name, "Qarabağ", saturday(now, 6, 18), "on_sale"),
@@ -44,7 +59,7 @@ export const DEMO_NEWS: NewsInput[] = [
   },
   {
     title: "Sektorlar və qiymətlər",
-    summary: "Qiymət sektorun yerindən asılıdır: 3 ₼-dan 20 ₼-dək.",
+    summary: "Qiymət sektorun yerindən asılıdır: 3 manatdan 20 manata qədər.",
     body: "Planda hər rəng bir qiyməti göstərir. Boz sektorlar satışda deyil.\n\nBəzi sektorların oturacaq planı hələ əlavə edilməyib. Klub rəsmi planı təqdim etdikdən sonra onlar da satışa çıxacaq.",
     status: "published",
   },

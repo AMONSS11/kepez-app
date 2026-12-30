@@ -4,7 +4,9 @@ import type { Session, User } from "../../lib/contract.ts";
 import { PASSWORD, startApi } from "./helpers.ts";
 
 let api: Awaited<ReturnType<typeof startApi>>;
-before(async () => { api = await startApi(); });
+before(async () => {
+  api = await startApi();
+});
 
 const login = (email: string, password: string, ip?: string) =>
   api.call<Session>("POST", "/v1/auth/login", { body: { email, password }, ip });
@@ -41,7 +43,9 @@ test("an email address can be registered once, whatever its letter case", async 
 });
 
 test("bad registration details are reported field by field", async () => {
-  const res = await api.call("POST", "/v1/auth/register", { body: { email: "not-an-email", password: "123", fullName: "" } });
+  const res = await api.call("POST", "/v1/auth/register", {
+    body: { email: "not-an-email", password: "123", fullName: "" },
+  });
   assert.equal(res.status, 422);
   assert.deepEqual(Object.keys(res.error.fields ?? {}).sort(), ["email", "fullName", "password"]);
 });
@@ -106,19 +110,31 @@ test("a disabled account loses its open sessions and cannot log in", async () =>
 test("changing the password needs the old one and logs out other devices", async () => {
   const fan = await api.user();
   const phone = await login(fan.email, PASSWORD, "192.0.2.60");
-  const bad = await api.call("POST", "/v1/auth/password", { token: fan.token, body: { currentPassword: "nope-nope", newPassword: "yeni-parol-2026" } });
+  const bad = await api.call("POST", "/v1/auth/password", {
+    token: fan.token,
+    body: { currentPassword: "nope-nope", newPassword: "yeni-parol-2026" },
+  });
   assert.equal(bad.status, 422);
-  const ok = await api.call("POST", "/v1/auth/password", { token: fan.token, body: { currentPassword: PASSWORD, newPassword: "yeni-parol-2026" } });
+  const ok = await api.call("POST", "/v1/auth/password", {
+    token: fan.token,
+    body: { currentPassword: PASSWORD, newPassword: "yeni-parol-2026" },
+  });
   assert.equal(ok.status, 204);
   assert.equal((await api.call("GET", "/v1/me", { token: fan.token })).status, 200, "this device stays logged in");
-  assert.equal((await api.call("GET", "/v1/me", { token: phone.body.token })).status, 401, "the other device is logged out");
+  assert.equal(
+    (await api.call("GET", "/v1/me", { token: phone.body.token })).status,
+    401,
+    "the other device is logged out",
+  );
   assert.equal((await login(fan.email, "yeni-parol-2026", "192.0.2.61")).status, 200);
 });
 
 test("the database never holds a usable password or session token", async () => {
   const fan = await api.user();
   const { rows } = await api.db.query<{ dump: string }>(
-    "SELECT u.password_hash || encode(s.token_hash, 'escape') || encode(s.token_hash, 'base64') AS dump FROM users u JOIN sessions s ON s.user_id = u.id WHERE u.id = $1", [fan.id]);
+    "SELECT u.password_hash || encode(s.token_hash, 'escape') || encode(s.token_hash, 'base64') AS dump FROM users u JOIN sessions s ON s.user_id = u.id WHERE u.id = $1",
+    [fan.id],
+  );
   assert.ok(!rows[0]!.dump.includes(PASSWORD));
   assert.ok(!rows[0]!.dump.includes(fan.token));
 });
@@ -132,7 +148,8 @@ test("broken and oversized requests get a clear refusal", async () => {
 });
 
 test("only the club's own app addresses may call the server from a browser", async () => {
-  const ask = (origin: string) => api.call("OPTIONS", "/v1/matches", { headers: { origin, "access-control-request-method": "GET" } });
+  const ask = (origin: string) =>
+    api.call("OPTIONS", "/v1/matches", { headers: { origin, "access-control-request-method": "GET" } });
   assert.equal((await ask("https://localhost")).headers.get("access-control-allow-origin"), "https://localhost");
   assert.equal((await ask("https://evil.example")).headers.get("access-control-allow-origin"), null);
 });

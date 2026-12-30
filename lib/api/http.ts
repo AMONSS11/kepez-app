@@ -1,10 +1,19 @@
-import type { ApiErrorBody, ErrorCode } from "../contract.ts";
+import type { ApiErrorBody } from "../contract.ts";
 import { ApiError, type Api, type TokenSource } from "./types.ts";
 
 type FetchLike = (url: string, init: RequestInit) => Promise<Response> | Response;
 const TIMEOUT = 15_000;
 
-export function createHttpApi(baseUrl: string, token: TokenSource, fetchImpl: FetchLike = (u, i) => fetch(u, i)): Api {
+type Options = {
+  fetch?: FetchLike;
+  /** Called when the server no longer accepts the saved login. */ onExpired?: () => void;
+};
+
+export function createHttpApi(
+  baseUrl: string,
+  token: TokenSource,
+  { fetch: fetchImpl = (u, i) => fetch(u, i), onExpired }: Options = {},
+): Api {
   const base = baseUrl.replace(/\/+$/, "");
 
   async function send(method: string, path: string, body?: unknown): Promise<Response> {
@@ -15,18 +24,22 @@ export function createHttpApi(baseUrl: string, token: TokenSource, fetchImpl: Fe
     let res: Response;
     try {
       res = await fetchImpl(`${base}/v1${path}`, {
-        method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT),
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT),
       });
     } catch {
       throw new ApiError("network", "Serverlə əlaqə yoxdur. İnterneti yoxlayıb yenidən cəhd edin.");
     }
     if (res.ok) return res;
     const problem = (await res.json().catch(() => null)) as ApiErrorBody | null;
-    if (problem?.error) throw new ApiError(problem.error.code, problem.error.message, problem.error);
-    const code: ErrorCode = "internal";
-    throw new ApiError(code, "Server cavab vermədi. Bir az sonra yenidən yoxlayın.");
+    if (!problem?.error) throw new ApiError("internal", "Server cavab vermədi. Bir az sonra yenidən yoxlayın.");
+    if (problem.error.code === "unauthenticated" && t) onExpired?.();
+    throw new ApiError(problem.error.code, problem.error.message, problem.error);
   }
-  const json = async <T>(method: string, path: string, body?: unknown) => (await (await send(method, path, body)).json()) as T;
+  const json = async <T>(method: string, path: string, body?: unknown) =>
+    (await (await send(method, path, body)).json()) as T;
   const get = <T>(path: string) => json<T>("GET", path);
   const post = <T>(path: string, body?: unknown) => json<T>("POST", path, body);
   const id = encodeURIComponent;
@@ -47,10 +60,14 @@ export function createHttpApi(baseUrl: string, token: TokenSource, fetchImpl: Fe
 
     register: (input) => post("/auth/register", input),
     login: (input) => post("/auth/login", input),
-    logout: async () => { await send("POST", "/auth/logout"); },
+    logout: async () => {
+      await send("POST", "/auth/logout");
+    },
     me: () => get("/me"),
     updateProfile: (fullName) => json("PATCH", "/me", { fullName }),
-    changePassword: async (input) => { await send("POST", "/auth/password", input); },
+    changePassword: async (input) => {
+      await send("POST", "/auth/password", input);
+    },
 
     hold: (matchId, seatIds) => post("/bookings", { matchId, seatIds }),
     bookings: () => get("/bookings"),

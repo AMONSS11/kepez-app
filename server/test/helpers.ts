@@ -14,7 +14,9 @@ export const PASSWORD = "gence-1959-dagli";
 
 // Registered once for the whole file: hooks added inside `before` or a test would run too early.
 const cleanups: (() => Promise<void>)[] = [];
-after(async () => { for (const clean of cleanups.reverse()) await clean(); });
+after(async () => {
+  for (const clean of cleanups.reverse()) await clean();
+});
 
 export type Reply<T> = { status: number; body: T; error: ApiErrorBody["error"]; headers: Headers; text: string };
 
@@ -33,7 +35,7 @@ export async function startApi(overrides: Record<string, string> = {}) {
     TRUST_PROXY: "true",
     ...overrides,
   });
-  const db = new Db(config.databaseUrl, 25);
+  const db = new Db(config.databaseUrl, 15);
   await migrate(db);
   const app = createApp({ db, config });
 
@@ -55,7 +57,13 @@ export async function startApi(overrides: Record<string, string> = {}) {
     const res = await app.request(path, { method, headers, body: payload });
     const text = await res.text();
     const json = res.headers.get("content-type")?.includes("json") ? JSON.parse(text) : undefined;
-    return { status: res.status, body: json as T, error: (json as ApiErrorBody | undefined)?.error as ApiErrorBody["error"], headers: res.headers, text };
+    return {
+      status: res.status,
+      body: json as T,
+      error: (json as ApiErrorBody | undefined)?.error as ApiErrorBody["error"],
+      headers: res.headers,
+      text,
+    };
   }
 
   let userCount = 0;
@@ -86,17 +94,26 @@ export async function startApi(overrides: Record<string, string> = {}) {
     const { rows } = await db.query<{ id: string }>(
       `INSERT INTO matches (competition, home_team, away_team, venue, kickoff_at, status)
        VALUES ('Premyer Liqa', 'Kəpəz', $1, 'Gəncə stadionu', $2::timestamptz, $3) RETURNING id`,
-      [opts.away ?? "Qarabağ", opts.kickoff === undefined ? new Date(Date.now() + 5 * 864e5) : opts.kickoff, opts.status ?? "on_sale"],
+      [
+        opts.away ?? "Qarabağ",
+        opts.kickoff === undefined ? new Date(Date.now() + 5 * 864e5) : opts.kickoff,
+        opts.status ?? "on_sale",
+      ],
     );
     const id = rows[0]!.id;
-    await db.query(`INSERT INTO match_sectors (match_id, sector_id, price_qepik, is_open)
-      VALUES ($1, 'A', 300, true), ($1, 'B', 1000, false)`, [id]);
+    await db.query(
+      `INSERT INTO match_sectors (match_id, sector_id, price_qepik, is_open)
+      VALUES ($1, 'A', 300, true), ($1, 'B', 1000, false)`,
+      [id],
+    );
     return id;
   }
 
   async function seatIds(sector: string, count: number, offset = 0) {
     const { rows } = await db.query<{ id: number }>(
-      "SELECT id FROM seats WHERE sector_id = $1 ORDER BY id LIMIT $2 OFFSET $3", [sector, count, offset]);
+      "SELECT id FROM seats WHERE sector_id = $1 ORDER BY id LIMIT $2 OFFSET $3",
+      [sector, count, offset],
+    );
     assert.equal(rows.length, count);
     return rows.map((r) => r.id);
   }

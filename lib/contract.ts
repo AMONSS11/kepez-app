@@ -36,13 +36,7 @@ export type ClubSettings = {
   maxSeatsPerMatch: number;
 };
 
-export type MatchStatus =
-  | "draft"
-  | "scheduled"
-  | "on_sale"
-  | "sales_closed"
-  | "finished"
-  | "cancelled";
+export type MatchStatus = "draft" | "scheduled" | "on_sale" | "sales_closed" | "finished" | "cancelled";
 
 export type Match = {
   id: string;
@@ -116,13 +110,7 @@ export type Booking = {
 };
 
 export type ScanResult =
-  | "accepted"
-  | "already_used"
-  | "wrong_match"
-  | "unpaid"
-  | "cancelled"
-  | "match_closed"
-  | "invalid";
+  "accepted" | "already_used" | "wrong_match" | "unpaid" | "cancelled" | "match_closed" | "invalid";
 
 export type ScanOutcome = {
   result: ScanResult;

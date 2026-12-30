@@ -1,10 +1,15 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
-const N = 2 ** 15, R = 8, P = 1, KEY_BYTES = 32;
+const N = 2 ** 15,
+  R = 8,
+  P = 1,
+  KEY_BYTES = 32;
 
 function derive(password: string, salt: Buffer, n: number, r: number, p: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    scrypt(password.normalize("NFKC"), salt, KEY_BYTES, { N: n, r, p, maxmem: 256 * n * r }, (e, key) => (e ? reject(e) : resolve(key)));
+    scrypt(password.normalize("NFKC"), salt, KEY_BYTES, { N: n, r, p, maxmem: 256 * n * r }, (e, key) =>
+      e ? reject(e) : resolve(key),
+    );
   });
 }
 

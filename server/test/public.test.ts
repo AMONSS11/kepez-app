@@ -4,7 +4,9 @@ import type { ClubSettings, Match, MatchDetail, NewsItem, SeatMap } from "../../
 import { startApi } from "./helpers.ts";
 
 let api: Awaited<ReturnType<typeof startApi>>;
-before(async () => { api = await startApi(); });
+before(async () => {
+  api = await startApi();
+});
 
 test("visitors see matches without logging in, but never drafts", async () => {
   const shown = await api.match({ away: "Zirə" });
@@ -18,9 +20,16 @@ test("visitors see matches without logging in, but never drafts", async () => {
 });
 
 test("matches come in date order with undated ones last", async () => {
-  const day = 864e5, at = (d: number) => new Date(Date.now() + d * day).toISOString();
-  const [c, a, b] = [await api.match({ kickoff: null, away: "C" }), await api.match({ kickoff: at(20), away: "A" }), await api.match({ kickoff: at(30), away: "B" })];
-  const ids = (await api.call<Match[]>("GET", "/v1/matches")).body.map((m) => m.id).filter((id) => [a, b, c].includes(id));
+  const day = 864e5,
+    at = (d: number) => new Date(Date.now() + d * day).toISOString();
+  const [c, a, b] = [
+    await api.match({ kickoff: null, away: "C" }),
+    await api.match({ kickoff: at(20), away: "A" }),
+    await api.match({ kickoff: at(30), away: "B" }),
+  ];
+  const ids = (await api.call<Match[]>("GET", "/v1/matches")).body
+    .map((m) => m.id)
+    .filter((id) => [a, b, c].includes(id));
   assert.deepEqual(ids, [a, b, c]);
 });
 
@@ -35,7 +44,10 @@ test("a match says whether it can be bought and from what price", async () => {
 
 test("a sector without a seat plan is listed as having no seats", async () => {
   const { body } = await api.call<MatchDetail>("GET", `/v1/matches/${await api.match()}`);
-  assert.deepEqual(body.sectors.find((s) => s.sectorId === "C"), { sectorId: "C", priceQepik: null, isOpen: false, total: 0, available: 0 });
+  assert.deepEqual(
+    body.sectors.find((s) => s.sectorId === "C"),
+    { sectorId: "C", priceQepik: null, isOpen: false, total: 0, available: 0 },
+  );
 });
 
 test("the seat map shows free, taken and blocked seats and nothing about who booked", async () => {
@@ -51,7 +63,13 @@ test("the seat map shows free, taken and blocked seats and nothing about who boo
 
 test("made-up addresses are not found rather than server errors", async () => {
   const match = await api.match();
-  for (const path of ["/v1/matches/not-a-uuid", `/v1/matches/${api.uuid()}`, `/v1/matches/${match}/sectors/ZZ`, `/v1/matches/${match}/sectors/a'--`, "/v1/news/none"]) {
+  for (const path of [
+    "/v1/matches/not-a-uuid",
+    `/v1/matches/${api.uuid()}`,
+    `/v1/matches/${match}/sectors/ZZ`,
+    `/v1/matches/${match}/sectors/a'--`,
+    "/v1/news/none",
+  ]) {
     assert.equal((await api.call("GET", encodeURI(path))).status, 404, path);
   }
 });
@@ -61,13 +79,20 @@ test("published news is public, drafts are not", async () => {
     ('birinci', 'Birinci', 's', 'b', 'published', now()), ('gizli', 'Gizli', 's', 'b', 'draft', NULL),
     ('gelecek', 'Gələcək', 's', 'b', 'published', now() + interval '1 day')`);
   const list = await api.call<NewsItem[]>("GET", "/v1/news");
-  assert.deepEqual(list.body.map((n) => n.slug), ["birinci"]);
+  assert.deepEqual(
+    list.body.map((n) => n.slug),
+    ["birinci"],
+  );
   assert.equal((await api.call<NewsItem>("GET", "/v1/news/birinci")).body.title, "Birinci");
   assert.equal((await api.call("GET", "/v1/news/gizli")).status, 404);
   assert.equal((await api.call("GET", "/v1/news/gelecek")).status, 404);
 });
 
 test("the app can read the booking rules, and the health check answers", async () => {
-  assert.deepEqual((await api.call<ClubSettings>("GET", "/v1/settings")).body, { paymentMode: "demo", holdMinutes: 10, maxSeatsPerMatch: 6 });
+  assert.deepEqual((await api.call<ClubSettings>("GET", "/v1/settings")).body, {
+    paymentMode: "demo",
+    holdMinutes: 10,
+    maxSeatsPerMatch: 6,
+  });
   assert.equal((await api.call("GET", "/health")).status, 200);
 });

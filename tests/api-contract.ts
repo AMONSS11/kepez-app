@@ -18,15 +18,27 @@ export function apiContract(label: string, start: () => Promise<Backend>) {
   describe(label, () => {
     let club: Backend;
     let admin: Api;
-    let matchId = "", other = "";
+    let matchId = "",
+      other = "";
 
     const input = (over: Partial<MatchInput> = {}): MatchInput => ({
-      competition: "Premyer Liqa", homeTeam: "Kəpəz", awayTeam: "Zirə", venue: "Gəncə stadionu", kickoffAt: new Date(Date.now() + 9 * 864e5).toISOString(),
-      status: "on_sale", homeScore: null, awayScore: null, notes: "", ...over,
+      competition: "Premyer Liqa",
+      homeTeam: "Kəpəz",
+      awayTeam: "Zirə",
+      venue: "Gəncə stadionu",
+      kickoffAt: new Date(Date.now() + 9 * 864e5).toISOString(),
+      status: "on_sale",
+      homeScore: null,
+      awayScore: null,
+      notes: "",
+      ...over,
     });
     const freeSeats = async (n: number, match = matchId) => {
       const map = await admin.seatMap(match, "S4");
-      const free = map.seats.filter((s) => s.state === "free").slice(0, n).map((s) => s.id);
+      const free = map.seats
+        .filter((s) => s.state === "free")
+        .slice(0, n)
+        .map((s) => s.id);
       assert.equal(free.length, n);
       return free;
     };
@@ -66,14 +78,20 @@ export function apiContract(label: string, start: () => Promise<Backend>) {
       const seats = await freeSeats(2);
       const before = (await fan.match(matchId)).sectors.find((s) => s.sectorId === "S4")!.available;
       const held = await fan.hold(matchId, seats);
-      assert.deepEqual([held.status, held.totalQepik, held.tickets.length, held.tickets[0]!.qr], ["held", 600, 2, null]);
+      assert.deepEqual(
+        [held.status, held.totalQepik, held.tickets.length, held.tickets[0]!.qr],
+        ["held", 600, 2, null],
+      );
       assert.ok(Date.parse(held.expiresAt!) > Date.now());
       const done = await fan.confirm(held.id);
       assert.deepEqual([done.status, done.isDemo, done.expiresAt], ["confirmed", true, null]);
       assert.ok(done.tickets.every((t) => t.status === "valid" && t.qr));
       assert.deepEqual((await fan.confirm(held.id)).tickets, done.tickets);
       assert.equal((await fan.match(matchId)).sectors.find((s) => s.sectorId === "S4")!.available, before - 2);
-      assert.deepEqual((await fan.bookings()).map((b) => b.id), [held.id]);
+      assert.deepEqual(
+        (await fan.bookings()).map((b) => b.id),
+        [held.id],
+      );
       const map = await fan.seatMap(matchId, "S4");
       assert.ok(seats.every((id) => map.seats.find((s) => s.id === id)!.state === "taken"));
     });
@@ -82,7 +100,11 @@ export function apiContract(label: string, start: () => Promise<Backend>) {
       const [a, b] = [await club.as("fan"), await club.as("fan")];
       const seats = await freeSeats(8);
       await a.hold(matchId, seats.slice(0, 2));
-      await assert.rejects(b.hold(matchId, seats.slice(1, 3)), (e: { code?: string; seatIds?: number[] }) => e.code === "seat_taken" && e.seatIds?.length === 1 && e.seatIds[0] === seats[1]);
+      await assert.rejects(
+        b.hold(matchId, seats.slice(1, 3)),
+        (e: { code?: string; seatIds?: number[] }) =>
+          e.code === "seat_taken" && e.seatIds?.length === 1 && e.seatIds[0] === seats[1],
+      );
       await assert.rejects(b.hold(matchId, seats.slice(1, 8)), code("seat_limit"));
       await assert.rejects(b.hold(matchId, []), code("validation"));
       const closed = (await admin.seatMap(matchId, "S3")).seats[0]!.id;
@@ -126,7 +148,10 @@ export function apiContract(label: string, start: () => Promise<Backend>) {
       const again = await scan(ticket.qr!, matchId);
       assert.deepEqual([again.result, again.usedAt], ["already_used", first.scannedAt]);
       assert.equal((await scan("something else", matchId)).result, "invalid");
-      assert.deepEqual((await gate.scanLog(matchId)).slice(0, 3).map((l) => l.result), ["invalid", "already_used", "accepted"]);
+      assert.deepEqual(
+        (await gate.scanLog(matchId)).slice(0, 3).map((l) => l.result),
+        ["invalid", "already_used", "accepted"],
+      );
     });
 
     test("fans and gate staff cannot open the admin side", async () => {
@@ -157,8 +182,14 @@ export function apiContract(label: string, start: () => Promise<Backend>) {
       await admin.admin.setBlocks(id, [seats[3]!], true);
       await admin.scan({ code: booking.tickets[0]!.qr!, matchId: id, gate: "" });
       const report = await admin.admin.report(id);
-      assert.deepEqual([report.tickets, report.revenueQepik, report.bookings.confirmed], [{ sold: 2, used: 1 }, 1000, 1]);
-      assert.deepEqual(report.sectors.find((s) => s.sectorId === "S4"), { sectorId: "S4", total: 263, sold: 2, reserved: 0, blocked: 1, used: 1, revenueQepik: 1000 });
+      assert.deepEqual(
+        [report.tickets, report.revenueQepik, report.bookings.confirmed],
+        [{ sold: 2, used: 1 }, 1000, 1],
+      );
+      assert.deepEqual(
+        report.sectors.find((s) => s.sectorId === "S4"),
+        { sectorId: "S4", total: 263, sold: 2, reserved: 0, blocked: 1, used: 1, revenueQepik: 1000 },
+      );
       const csv = await admin.admin.bookingsCsv(id);
       assert.ok(csv.startsWith("\uFEFF") && csv.includes(booking.reference));
       await assert.rejects(admin.admin.setBlocks(id, [seats[0]!], true), code("seat_taken"));
@@ -174,8 +205,11 @@ export function apiContract(label: string, start: () => Promise<Backend>) {
     });
 
     test("bad match details are refused field by field", async () => {
-      await assert.rejects(admin.admin.saveMatch(null, input({ homeTeam: " ", awayTeam: "" })), (e: { code?: string; fields?: Record<string, string> }) =>
-        e.code === "validation" && Boolean(e.fields?.homeTeam) && Boolean(e.fields?.awayTeam));
+      await assert.rejects(
+        admin.admin.saveMatch(null, input({ homeTeam: " ", awayTeam: "" })),
+        (e: { code?: string; fields?: Record<string, string> }) =>
+          e.code === "validation" && Boolean(e.fields?.homeTeam) && Boolean(e.fields?.awayTeam),
+      );
       await assert.rejects(admin.admin.saveMatch(null, input({ homeScore: 2 })), code("validation"));
     });
 

@@ -12,7 +12,9 @@ const db = new Db(config.databaseUrl);
 const applied = await migrate(db);
 if (applied.length) log("database updated", { applied });
 
-const server = serve({ fetch: createApp({ db, config }).fetch, port: config.port }, ({ port }) => log("server ready", { port, payment: config.paymentMode }));
+const server = serve({ fetch: createApp({ db, config }).fetch, port: config.port }, ({ port }) =>
+  log("server ready", { port, payment: config.paymentMode }),
+);
 
 const housekeeping = setInterval(async () => {
   try {

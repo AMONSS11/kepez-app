@@ -1,8 +1,14 @@
 import type { Permission, Role } from "../../../lib/contract.ts";
 
 const MANAGER: Permission[] = [
-  "gate.scan", "bookings.read", "bookings.pay", "bookings.cancel",
-  "matches.manage", "stadium.manage", "news.manage", "reports.read",
+  "gate.scan",
+  "bookings.read",
+  "bookings.pay",
+  "bookings.cancel",
+  "matches.manage",
+  "stadium.manage",
+  "news.manage",
+  "reports.read",
 ];
 
 export const PERMISSIONS: Record<Role, Permission[]> = {
