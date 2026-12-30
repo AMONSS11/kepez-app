@@ -84,8 +84,11 @@ export async function holdSeats(
         if (taken.length || attempt >= 4) throw new AppError("seat_taken", { seatIds: taken });
         continue;
       }
-      if (isPgError(e, PG.uniqueViolation, "bookings_reference_key") && attempt < 4) continue;
-      throw e;
+      const worthRetrying =
+        isPgError(e, PG.uniqueViolation, "bookings_reference_key") ||
+        // The club replaced the seat plan in the meantime. The next try finds the seats gone and says so.
+        isPgError(e, PG.foreignKeyViolation, "tickets_seat_id_fkey");
+      if (!worthRetrying || attempt >= 4) throw e;
     }
   }
 }

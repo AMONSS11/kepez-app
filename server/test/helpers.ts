@@ -131,7 +131,31 @@ export async function startApi(overrides: Record<string, string> = {}) {
     return done.body;
   }
 
-  return { app, db, config, call, user, match, stadium, seatIds, hold, buy, uuid: randomUUID };
+  /**
+   * Stops every request that writes to `table` halfway through its own work, runs `during`, then lets them go on.
+   * Two requests then collide every time, not only when the timing happens to be right.
+   */
+  async function stuckAt(table: string, during: () => Promise<void>) {
+    await db.tx(async (q) => {
+      await q.query(`LOCK TABLE ${table} IN SHARE MODE`);
+      await during();
+    });
+  }
+
+  /** True once `count` requests are waiting for each other. False if `request` was answered without waiting. */
+  async function waiting(count: number, request: Promise<unknown>): Promise<boolean> {
+    let answered = false;
+    void request.then(() => (answered = true));
+    while (!answered) {
+      const { rows } = await db.query<{ n: number }>(
+        "SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+      );
+      if (rows[0]!.n >= count) return true;
+    }
+    return false;
+  }
+
+  return { app, db, config, call, user, match, stadium, seatIds, hold, buy, stuckAt, waiting, uuid: randomUUID };
 }
 
 export function countBy<T>(items: T[], key: (item: T) => string | number) {

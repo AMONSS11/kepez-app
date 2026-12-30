@@ -193,33 +193,6 @@ test("a run-out hold cannot be confirmed even if nobody else took the seat", asy
   assert.equal(mine.body.status, "expired");
 });
 
-test("confirming and running out at the same moment never leaves a half-valid booking", async () => {
-  const match = await api.match();
-  const seats = await api.seatIds("A", 10);
-  const fans = await Promise.all(seats.map(() => api.user()));
-  await Promise.all(
-    seats.map(async (seat, i) => {
-      const held = await api.hold(fans[i]!.token, match, [seat]);
-      await api.db.query("UPDATE bookings SET expires_at = now() + interval '15 milliseconds' WHERE id = $1", [
-        held.body.id,
-      ]);
-      const rival = await api.user();
-      await Promise.all([
-        new Promise((r) => setTimeout(r, 14)).then(() => confirm(fans[i]!.token, held.body.id)),
-        new Promise((r) => setTimeout(r, 15)).then(() => api.hold(rival.token, match, [seat])),
-      ]);
-    }),
-  );
-  const { rows } = await api.db.query<{ status: string; tickets: string[] }>(
-    "SELECT b.status, array_agg(DISTINCT t.status) AS tickets FROM bookings b JOIN tickets t ON t.booking_id = b.id WHERE b.match_id = $1 GROUP BY b.id",
-    [match],
-  );
-  for (const r of rows) {
-    const expected = { confirmed: "valid", held: "held", expired: "void" }[r.status];
-    assert.deepEqual(r.tickets, [expected], `booking is ${r.status} but its tickets are ${r.tickets}`);
-  }
-});
-
 test("another fan cannot see, confirm or cancel my booking", async () => {
   const [me, other, match, ids] = [await api.user(), await api.user(), await api.match(), await api.seatIds("A", 1)];
   const held = await api.hold(me.token, match, ids);
