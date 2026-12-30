@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
@@ -10,13 +11,23 @@ export default function Stadium3D() {
   const api = useRef<{ go: (b: number | null) => void } | null>(null);
   const [block, setBlock] = useState<number | null>(null);
   const [seat, setSeat] = useState<Seat | null>(null);
+  const [unsupported, setUnsupported] = useState(false);
+  const router = useRouter();
+  // Opened from a shared link there is no earlier page, so Back leads home instead of nowhere.
+  const leave = () => (history.length > 1 ? router.back() : router.replace("/"));
 
   useEffect(() => {
     const el = host.current!;
+    let gl: THREE.WebGLRenderer;
+    try {
+      gl = new THREE.WebGLRenderer({ antialias: true });
+    } catch {
+      setUnsupported(true); // Old phone, or 3D graphics switched off.
+      return;
+    }
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#071d4a");
     const cam = new THREE.PerspectiveCamera(55, 1, 0.1, 500);
-    const gl = new THREE.WebGLRenderer({ antialias: true });
     gl.setPixelRatio(Math.min(devicePixelRatio, 2));
     el.appendChild(gl.domElement);
     scene.add(new THREE.HemisphereLight("#ffffff", "#223355", 2.5));
@@ -103,7 +114,18 @@ export default function Stadium3D() {
       cam.position.lerp(want, 0.07); look.lerp(aim, 0.07); cam.lookAt(look);
       gl.render(scene, cam);
     });
-    return () => { gl.setAnimationLoop(null); removeEventListener("resize", resize); gl.dispose(); c.remove(); };
+    return () => {
+      gl.setAnimationLoop(null);
+      removeEventListener("resize", resize);
+      scene.traverse((item) => {
+        if (!(item instanceof THREE.Mesh)) return;
+        item.geometry.dispose();
+        (item.material as THREE.Material).dispose();
+        if (item instanceof THREE.InstancedMesh) item.dispose();
+      });
+      gl.dispose();
+      c.remove();
+    };
   }, []);
 
   return (
@@ -111,7 +133,7 @@ export default function Stadium3D() {
       <div ref={host} style={{ width: "100%", height: "100%" }} />
       <div style={{ position: "absolute", top: 40, left: 16, right: 16, pointerEvents: "none" }}>
         <b>DEMO 3D stadion</b>
-        <div>{seat ? "Seçdiyiniz yerdən baxış" : block === null ? "Fırladın və blok seçin" : `Blok ${block + 1}: boş yerə toxunun`}</div>
+        <div>{unsupported ? "Bu cihaz 3D görüntünü dəstəkləmir. Yerləri oyun səhifəsindəki plandan seçin." : seat ? "Seçdiyiniz yerdən baxış" : block === null ? "Fırladın və blok seçin" : `Blok ${block + 1}: boş yerə toxunun`}</div>
       </div>
       <div style={{ position: "absolute", bottom: 24, left: 16, right: 16 }}>
         {seat && (
@@ -120,7 +142,7 @@ export default function Stadium3D() {
             <div>Blok {seat.block + 1} · Sıra {seat.row} · Yer {seat.num} · {seat.price} AZN</div>
           </div>
         )}
-        <button onClick={() => (block === null ? history.back() : api.current?.go(seat ? seat.block : null))}
+        <button type="button" onClick={() => (block === null ? leave() : api.current?.go(seat ? seat.block : null))}
           style={{ background: "#fff", color: "#071d4a", borderRadius: 8, padding: "10px 20px" }}>← Geri</button>
       </div>
     </main>
