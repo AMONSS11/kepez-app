@@ -40,26 +40,32 @@ export type Kickoff = {
   weekday: string;
   time: string;
   long: string;
+  /** For pickers on small screens: "9 yan 2027, 18:00" */
+  short: string;
 };
 
 export function kickoff(iso: string | null, now = new Date()): Kickoff {
-  if (!iso)
-    return { known: false, day: "", month: "", monthShort: "", weekday: "", time: "", long: "Tarix təyin ediləcək" };
+  if (!iso) {
+    const empty = { day: "", month: "", monthShort: "", weekday: "", time: "" };
+    return { known: false, ...empty, long: "Tarix təyin ediləcək", short: "tarixsiz" };
+  }
   const d = inBaku(Date.parse(iso));
   const day = String(d.getUTCDate()),
     month = MONTHS[d.getUTCMonth()]!,
+    monthShort = MONTHS_SHORT[d.getUTCMonth()]!,
     weekday = WEEKDAYS[d.getUTCDay()]!;
   const time = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
   const sameYear = d.getUTCFullYear() === inBaku(now.getTime()).getUTCFullYear();
-  const date = sameYear ? `${day} ${month}` : `${day} ${month} ${d.getUTCFullYear()}`;
+  const year = sameYear ? "" : ` ${d.getUTCFullYear()}`;
   return {
     known: true,
     day,
     month,
-    monthShort: MONTHS_SHORT[d.getUTCMonth()]!,
+    monthShort,
     weekday,
     time,
-    long: `${date}, ${weekday}, ${time}`,
+    long: `${day} ${month}${year}, ${weekday}, ${time}`,
+    short: `${day} ${monthShort}${year}, ${time}`,
   };
 }
 

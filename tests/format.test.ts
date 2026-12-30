@@ -28,8 +28,15 @@ test("the year appears only when it is not this year", () => {
   );
 });
 
+test("lists with little room get a short kick-off, still with the year when it matters", () => {
+  const now = new Date("2026-12-31T00:00:00Z");
+  assert.equal(kickoff("2026-12-12T14:00:00Z", now).short, "12 dek, 18:00");
+  assert.equal(kickoff("2027-01-09T14:00:00Z", now).short, "9 yan 2027, 18:00");
+});
+
 test("a match without a date says so", () => {
   assert.equal(kickoff(null).long, "Tarix təyin ediləcək");
+  assert.equal(kickoff(null).short, "tarixsiz");
 });
 
 test("the time typed into an admin form is Gəncə time and survives a round trip", () => {

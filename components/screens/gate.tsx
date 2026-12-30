@@ -191,7 +191,7 @@ function Scanner({ matches }: { matches: Match[] }) {
           >
             {matches.map((m) => (
               <option key={m.id} value={m.id}>
-                {versus(m)}, {kickoff(m.kickoffAt).long}
+                {versus(m)}, {kickoff(m.kickoffAt).short}
               </option>
             ))}
           </Select>

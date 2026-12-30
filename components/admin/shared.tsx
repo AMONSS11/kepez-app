@@ -26,7 +26,7 @@ export function MatchSelect({ list, value, onChange }: { list: Match[]; value: s
     <Select label="Oyun" value={value} onChange={(e) => onChange(e.target.value)} className="max-w-md">
       {list.map((m) => (
         <option key={m.id} value={m.id}>
-          {versus(m)}, {kickoff(m.kickoffAt).long}
+          {versus(m)}, {kickoff(m.kickoffAt).short}
         </option>
       ))}
     </Select>

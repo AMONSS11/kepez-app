@@ -133,7 +133,7 @@ export function Select({
   return (
     <FieldFrame {...{ label, hint, error, className }}>
       {(ids) => (
-        <select {...ids} {...input} className={CONTROL}>
+        <select {...ids} {...input} className={`${CONTROL} text-ellipsis`}>
           {children}
         </select>
       )}
