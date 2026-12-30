@@ -1,3 +1,134 @@
 @import "tailwindcss";
-body { padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); }
-footer { margin-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); }
+
+/* Fonts live in the app, so they load inside the Android package with no internet. */
+@font-face {
+  font-family: "Kepez Display";
+  src: url("./fonts/anton.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kepez Text";
+  font-weight: 400;
+  src: url("./fonts/fira-sans-400.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kepez Text";
+  font-weight: 500;
+  src: url("./fonts/fira-sans-500.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Kepez Text";
+  font-weight: 700;
+  src: url("./fonts/fira-sans-700.woff2") format("woff2");
+  font-display: swap;
+}
+/* Fira Sans has no manat sign, so that one character comes from Montserrat. */
+@font-face {
+  font-family: "Kepez Text";
+  font-weight: 100 900;
+  src: url("./fonts/manat.woff2") format("woff2");
+  unicode-range: U+20BC;
+  font-display: swap;
+}
+
+/* Yellow means "yours": your seats, your ticket, and the button that gets them.
+   Blue is the club. Green appears only on the pitch and for an open gate. */
+@theme static {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-ink: #071d4a;
+  --color-club: #0b46b5;
+  --color-club-deep: #093a97;
+  --color-sun: #ffd200;
+  --color-sun-deep: #f2c200;
+  --color-mist: #e9effb;
+  --color-line: #c6d3ee;
+  --color-slate: #4c5c85;
+  --color-pitch: #2f8f3a;
+  --color-good: #0a6b2b;
+  --color-alert: #b80d26;
+  --color-alert-soft: #fdecee;
+
+  --font-sans: "Kepez Text", system-ui, sans-serif;
+  --font-display: "Kepez Display", "Kepez Text", Impact, sans-serif;
+
+  --radius-*: initial;
+  --radius-sm: 3px;
+  --radius-full: 9999px;
+}
+
+:root {
+  /* Capacitor fills in the first name on Android; browsers use the second. */
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    background: var(--color-white);
+    color: var(--color-ink);
+    font-size: 1rem;
+    line-height: 1.5;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button,
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  /* Two tones, so the keyboard outline shows on white, blue and yellow alike. */
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-sun);
+  }
+  svg [role="button"]:focus-visible {
+    outline: none;
+  }
+}
+
+/* A torn edge between the seat and the code on a ticket. */
+.ticket-tear {
+  --notch: 0.75rem;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+
+/* The ticket arrives once, right after it is confirmed. */
+@keyframes ticket-in {
+  from {
+    transform: translateY(1.5rem) rotate(-1.2deg);
+    opacity: 0;
+  }
+}
+.ticket-in {
+  animation: ticket-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

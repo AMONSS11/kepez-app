@@ -1,7 +1,28 @@
-import Link from "next/link";
+import type { Metadata, Viewport } from "next";
+import { AppProviders } from "@/components/providers";
+import { Shell } from "@/components/shell";
 import "./globals.css";
-export const metadata = { title: "Kəpəz FK | Bilet satışı" };
-export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" as const };
+
+export const metadata: Metadata = {
+  title: { default: "Kəpəz FK | Bilet satışı", template: "%s | Kəpəz FK" },
+  description: "Kəpəz FK-nın oyunları, xəbərləri və Gəncə stadionuna biletlər.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0b46b5",
+};
+
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <html lang="az"><body className="bg-[#071d4a] text-white">{children}<Link href="/3d/" style={{position:"fixed",right:16,bottom:16,zIndex:10,background:"#ffd200",color:"#071d4a",padding:"12px 18px",borderRadius:24,fontWeight:700}}>3D DEMO</Link></body></html>;
+  return (
+    <html lang="az">
+      <body>
+        <AppProviders>
+          <Shell>{children}</Shell>
+        </AppProviders>
+      </body>
+    </html>
+  );
 }
