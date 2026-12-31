@@ -1,0 +1,8 @@
+# The original 3D scene and stadium data keep their layout, so changes to them stay easy to see.
+app/3d/
+lib/stadium.ts
+node_modules/
+android/
+out/
+.next/
+package-lock.json

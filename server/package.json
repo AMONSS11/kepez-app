@@ -1,0 +1,30 @@
+{
+  "name": "kepez-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "dev": "node --watch src/main.ts",
+    "migrate": "node src/migrate.ts",
+    "setup:stadium": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/setup-stadium.ts",
+    "seed:demo": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON src/seed-demo.ts",
+    "create-admin": "node src/create-admin.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-concurrency=3 \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.0",
+    "hono": "^4.13.0",
+    "pg": "^8.16.0",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/pg": "^8.15.0",
+    "typescript": "^5.9.0"
+  }
+}
