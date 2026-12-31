@@ -2,7 +2,7 @@ node_modules/
 .next/
 out/
 # Generated in CI by `cap add android`, then adjusted by scripts/prepare-android.mjs
-android/
+/android/
 next-env.d.ts
 *.tsbuildinfo
 .env
